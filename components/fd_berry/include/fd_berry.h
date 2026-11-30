@@ -11,7 +11,7 @@
  *   fd.count() so tu; fd.en(i), fd.vi(i) tu thu i (0..count-1)
  *   fd.text(id, s) | fd.box(id, x, y, w, h) (w, h = 0: vua chu) | fd.color(id, nen, chu) (0xRRGGBB, nen < 0 = trong suot)
  *   fd.font(id, 14 | 18 | 24 | 32) | fd.show(id, bool) | fd.clear()
- *   fd.hud(diem, mang, cap[, combo]) | fd.sound(dung) | fd.say(tu_tieng_anh) | fd.over(diem[, so_dung, cap]) | fd.rand(n) | fd.ms()
+ *   fd.hud(diem, mang, cap[, combo]) | fd.sound(0 sai, 1 dung, 2 bao thuc) | fd.say(tu_tieng_anh) | fd.over(diem[, so_dung, cap]) | fd.rand(n) | fd.ms()
  *   4.9.5 (moi tro choi, ke ca Hung tu dung san, la script Berry; hoat hinh va ve van la C):
  *   fd.style(id, vien_px, mau_vien, bo_goc, dem) | fd.measure(chu, font, rong_toi_da) -> [w, h] cua chu (px)
  *   fd.move(id, x, y, ms): C dich doi tuong tu vi tri hien tai toi (x, y) trong ms (tuyen tinh, moi khung man hinh),
@@ -151,6 +151,7 @@ typedef enum { FD_BERRY_EV_BUTTON = 1, FD_BERRY_EV_TAP, FD_BERRY_EV_BACK } fd_be
 /* 5.4.0 lenh cho man hinh (task LVGL) */
 typedef enum {
     FD_BERRY_CMD_SAY_LONG = 1, FD_BERRY_CMD_SAY_STOP, FD_BERRY_CMD_SESS_BEGIN, FD_BERRY_CMD_EVENT, FD_BERRY_CMD_SESS_END,
+    FD_BERRY_CMD_REMOVE,
 } fd_berry_cmd_type_t;
 typedef struct { uint8_t type; char arg[16]; } fd_berry_cmd_t;
 #define FD_BERRY_LONG_MAX 2400

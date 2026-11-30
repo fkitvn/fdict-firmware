@@ -14,6 +14,8 @@ extern "C" {
 esp_err_t fd_audio_feedback(bool correct);
 /* Chuong 2 not ngan (~300 ms), dung khi khong co am tu. */
 esp_err_t fd_audio_beep(void);
+/* Bao thuc het gio: 6 tieng cao xen ke, khoang 1 giay. */
+esp_err_t fd_audio_alarm(void);
 /* Phat PCM 16-bit mono 16 kHz (chuan hoa ve muc chung khi phat, khong sua bo dem). Bo dem phai ton tai den khi phat xong. */
 esp_err_t fd_audio_play_pcm(const int16_t *samples, size_t count);
 /* Doc tu tieng Anh bang TTS tren may (Pico) trong task am thanh; loi tong hop -> chuong. text < 40 ky tu. */

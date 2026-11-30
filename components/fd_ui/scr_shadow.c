@@ -16,6 +16,7 @@
 #include "fd_ota.h"
 #include "fd_sync.h"
 #include "fd_feature.h"
+#include "fd_game.h"
 #include "nvs.h"
 #include "ui_priv.h"
 #include "ui_swipe.h"
@@ -59,6 +60,60 @@ static bool s_sess_open;
 static char s_sess_mod[16];
 static char *s_lbuf;
 static const char *TAG = "shadow";
+static lv_obj_t *s_dlg;
+
+static void del_cancel_cb(lv_event_t *e) { (void)e; ui_dialog_close(&s_dlg); }
+
+static void del_do_async(void *a)
+{
+    (void)a;
+    bool ok = fd_game_remove("shadow");
+    fd_ui_toast(ok ? _("GAME_DEL_DONE") : _("GAME_RESET_PART"));
+    fd_ui_show(FD_SCR_HOME);
+}
+
+static void del_ok_cb(lv_event_t *e)
+{
+    (void)e;
+    ui_dialog_close(&s_dlg);
+    lv_async_call(del_do_async, NULL);
+}
+
+static void del_open(void)
+{
+    if (s_dlg) return;
+    s_dlg = ui_dialog_open();
+    lv_obj_t *box = ui_dialog_box(s_dlg);
+    ui_dialog_title(box, _("GAME_DEL_Q"));
+    lv_obj_t *r = ui_dialog_btns(box);
+    ui_dialog_btn(r, _("CANCEL"), true, del_cancel_cb, NULL);
+    ui_dialog_btn(r, _("GAME_DEL_OK"), false, del_ok_cb, NULL);
+}
+
+static void del_open_cb(lv_event_t *e) { (void)e; del_open(); }
+
+static void list_del_btn(lv_obj_t *parent)
+{
+    lv_obj_t *dr = lv_obj_create(parent);
+    lv_obj_remove_style_all(dr);
+    lv_obj_set_width(dr, lv_pct(100));
+    lv_obj_set_height(dr, LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(dr, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(dr, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_bottom(dr, 6, 0);
+    lv_obj_t *db = lv_button_create(dr);
+    lv_obj_set_size(db, LV_PCT(50), 30);
+    lv_obj_set_style_radius(db, 10, 0);
+    lv_obj_set_style_shadow_width(db, 0, 0);
+    lv_obj_set_style_bg_opa(db, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_bg_color(db, lv_color_hex(0xDC2626), LV_STATE_PRESSED);
+    lv_obj_set_style_bg_opa(db, LV_OPA_10, LV_STATE_PRESSED);
+    lv_obj_set_style_border_width(db, 1, 0);
+    lv_obj_set_style_border_color(db, lv_color_hex(0xDC2626), 0);
+    lv_obj_t *dl = ui_label_create(db, _("GAME_DEL"), &fd_font_noto_14, 0xDC2626);
+    lv_obj_center(dl);
+    lv_obj_add_event_cb(db, del_open_cb, LV_EVENT_CLICKED, NULL);
+}
 
 static int32_t i32abs(int32_t v) { return v < 0 ? -v : v; }
 
@@ -519,6 +574,7 @@ static void show_list(void)
         lv_obj_set_width(l, lv_pct(100));
         lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP);
         lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
+        list_del_btn(s_body);
         return;
     }
     lv_obj_t *opts = lv_obj_create(s_body);
@@ -562,6 +618,7 @@ static void show_list(void)
         lv_obj_set_width(lab, lv_pct(100));
         lv_label_set_long_mode(lab, LV_LABEL_LONG_DOT);
     }
+    list_del_btn(list);
 }
 
 /* ---------- 5.4.0 man hinh Berry ---------- */
@@ -717,6 +774,9 @@ static void bcmd(const fd_berry_cmd_t *c, bool audio)
     case FD_BERRY_CMD_SESS_END:
         fd_sync_session_end();
         s_sess_open = false;
+        break;
+    case FD_BERRY_CMD_REMOVE:
+        if (audio) del_open();
         break;
     default: break;
     }
@@ -948,6 +1008,7 @@ static void build(lv_obj_t *scr)
 
 static void destroy(void)
 {
+    if (s_dlg) ui_dialog_close(&s_dlg);
     berry_teardown();
     fd_audio_say_stop();
     note_session();
@@ -958,6 +1019,7 @@ static void destroy(void)
 
 static bool on_back(void)
 {
+    if (s_dlg) { ui_dialog_close(&s_dlg); return true; }
     if (s_gate) return false;
     if (s_bmode) {   /* 5.4.0: script giu quay lai (dang nghe) thi cat tieng ngay roi goi back() */
         if (!fd_berry_hold_back()) return false;

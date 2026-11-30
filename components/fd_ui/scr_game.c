@@ -128,6 +128,7 @@ LV_IMAGE_DECLARE(img_game_clock);
 LV_IMAGE_DECLARE(img_trophy);   /* 4.9.8 the ky luc */
 
 static void show_menu(void);
+static void show_plain_setup(void);
 static void show_home(void);
 static void show_over(void);
 static void show_berry(void);
@@ -178,6 +179,17 @@ static void set_load(void)
         gm_key(k, 's', legacy_id());
         n = sizeof(g);
         ok = nvs_get_blob(h, k, &g, &n) == ESP_OK && n == sizeof(g);
+    }
+    if (s_have_pkg && s_pkg.plain) {
+        s_dir = 0;
+        s_spd = 0;
+        s_rep = 0;
+        if (ok) {
+            s_dir = g.dir <= 1 ? g.dir : 0;
+            s_spd = g.spd <= 1 ? g.spd : 0;
+        }
+        nvs_close(h);
+        return;
     }
     if (ok) {
         s_dir = g.dir <= 2 ? g.dir : 0;
@@ -334,13 +346,6 @@ static gstate_t entry_state(const fd_game_entry_t *g)
     return ver_cmp(s_inst[i].version, g->version) >= 0 ? G_OK : G_OLD;
 }
 
-static const fd_game_entry_t *listed_pkg(void)
-{
-    if (!s_have_pkg || !s_entries) return NULL;
-    for (int i = 0; i < s_nentries; i++) if (!strcmp(s_entries[i].id, s_pkg.id)) return &s_entries[i];
-    return NULL;
-}
-
 /* ---------- widget nho ---------- */
 static lv_obj_t *label(lv_obj_t *p, const char *t, const lv_font_t *f, uint32_t col)
 {
@@ -444,19 +449,19 @@ static void dlg_close(void)
 }
 
 /* ---------- MAN RIENG MOT TRO CHOI (4.9.4: mot trang cuon) ----------
- * Tieu de, icon + ky luc cao nhat, phien ban, cach choi, Cai dat ngay tren trang (Bo tu neu dung kho tu may, chieu,
- * toc do, doc tu; game Berry chi doc tu), bang ky luc top GM_REC_N, nut Bat dau ghim day man.
+ * Tieu de, ky luc, Cai dat (Bo tu, chieu, toc do, doc tu), nut Bat dau. Khong hien gioi thieu hay phien ban.
  * Doi tuy chon: luu NVS roi dung lai trang va giu vi tri cuon. */
 static lv_obj_t *s_menu_sc;
 static int32_t s_menu_y;                /* vi tri cuon can khoi phuc sau khi dung lai */
 static void start(void);
-static void go_menu_async(void *a) { (void)a; if (s_body) { s_menu_y = 0; if (s_pkg.plain) start(); else show_menu(); } }
+static void go_menu_async(void *a) { (void)a; if (s_body) { s_menu_y = 0; if (s_pkg.plain) show_plain_setup(); else show_menu(); } }
 static void menu_keep_async(void *a)
 {
     (void)a;
     if (!s_body || s_view != V_MENU) return;
     s_menu_y = s_menu_sc ? lv_obj_get_scroll_y(s_menu_sc) : 0;
-    show_menu();
+    if (s_pkg.plain) show_plain_setup();
+    else show_menu();
 }
 enum { OPT_DIR, OPT_SPD, OPT_REP };
 
@@ -496,6 +501,58 @@ static lv_obj_t *section(lv_obj_t *sc, const char *t)
 }
 
 static void del_cb(lv_event_t *e);
+
+static void add_delete_btn(lv_obj_t *sc)
+{
+    if (!s_have_pkg) return;
+    lv_obj_t *dr = row(sc);
+    lv_obj_set_flex_align(dr, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_bottom(dr, 6, 0);
+    lv_obj_t *db = lv_button_create(dr);
+    lv_obj_set_size(db, LV_PCT(50), 30);
+    lv_obj_set_style_radius(db, 10, 0);
+    lv_obj_set_style_shadow_width(db, 0, 0);
+    lv_obj_set_style_bg_opa(db, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_bg_color(db, lv_color_hex(C_BAD), LV_STATE_PRESSED);
+    lv_obj_set_style_bg_opa(db, LV_OPA_10, LV_STATE_PRESSED);
+    lv_obj_set_style_border_width(db, 1, 0);
+    lv_obj_set_style_border_color(db, lv_color_hex(C_BAD), 0);
+    lv_obj_t *dl = ui_label_create(db, _("GAME_DEL"), &fd_font_noto_14, C_BAD);
+    lv_obj_center(dl);
+    lv_obj_add_event_cb(db, del_cb, LV_EVENT_CLICKED, NULL);
+}
+
+static void plain_bg(bool dark)
+{
+    if (!s_body) return;
+    lv_obj_t *scr = lv_obj_get_screen(s_body);
+    lv_obj_set_style_bg_color(scr, lv_color_hex(dark ? 0x111827 : 0xF4F6F8), 0);
+}
+
+/* Bam gio: cung khung cai dat voi cac module (tieu de, hang lua chon, Bat dau). */
+static void show_plain_setup(void)
+{
+    s_view = V_MENU;
+    dlg_close();
+    berry_stop();
+    body_reset();
+    plain_bg(false);
+    select_game(s_cur);
+    if (!s_have_pkg) { show_home(); return; }
+    set_load();
+    lv_obj_t *sc = ui_setup_begin(s_body, cur_name());
+    s_menu_sc = sc;
+    section(sc, _("SETTINGS"));
+    static const char *const COL[] = {"TIMER_LIGHT", "TIMER_DARK"};
+    static const char *const FACE[] = {"TIMER_DIGITS", "TIMER_TEXT"};
+    ui_setup_opt_row(sc, _("TIMER_COLOR"), COL, 2, s_dir, opt_cb, OPT_DIR, UI_OPT_WIDE);
+    ui_setup_opt_row(sc, _("TIMER_FACE"), FACE, 2, s_spd, opt_cb, OPT_SPD, UI_OPT_WIDE);
+    lv_obj_t *sr = row(sc);
+    lv_obj_set_style_pad_ver(sr, 6, 0);
+    ui_setup_start(sr, begin_cb);
+    add_delete_btn(sc);
+}
+
 static void show_menu(void)
 {
     s_view = V_MENU;
@@ -506,27 +563,9 @@ static void show_menu(void)
     set_load();
     lv_obj_t *sc = ui_setup_begin(s_body, cur_name());
     s_menu_sc = sc;
-    /* dau trang: icon game + phien ban */
-    lv_obj_t *top = row(sc);
-    lv_obj_set_flex_align(top, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_t *ic = lv_image_create(top);
-    lv_image_set_src(ic, game_icon(s_pkg.icon));
-    char tmp[96];
-    {
-        const fd_game_entry_t *lg = listed_pkg();
-        bool old = lg && entry_state(lg) == G_OLD;
-        if (old) snprintf(tmp, sizeof(tmp), _("GAME_VERSION_OLD"), s_pkg.version, lg->version);
-        else snprintf(tmp, sizeof(tmp), _("GAME_VERSION_N"), s_pkg.version);
-        lv_obj_t *vl = ui_label_create(top, tmp, &fd_font_noto_14, old ? C_BAD : FD_COLOR_TEXT_MUTED);
-        lv_obj_set_flex_grow(vl, 1);
-        lv_label_set_long_mode(vl, LV_LABEL_LONG_WRAP);
-    }
     bool o_dir, o_spd;
     cur_opts(&o_dir, &o_spd);
-    if (s_pkg.how[0]) {
-        lv_obj_t *h = label(sc, s_pkg.how, &fd_font_noto_14, FD_COLOR_TEXT_MUTED);
-        lv_obj_set_style_text_align(h, LV_TEXT_ALIGN_LEFT, 0);
-    }
+    char tmp[96];
 
     /* 4.9.8: ky luc = the nho (cup + diem cao nhat) ngay truoc Cai dat; chi diem cao nhat, khong bang top 5 */
     {
@@ -575,24 +614,7 @@ static void show_menu(void)
     lv_obj_t *sr = row(sc);
     lv_obj_set_style_pad_ver(sr, 6, 0);
     ui_setup_start(sr, begin_cb);
-    /* 5.0.1: Xoa tro choi (chi khi da cai): nut vien do nho duoi Bat dau, phu; chi cham (giong o luoi) */
-    if (s_have_pkg) {
-        lv_obj_t *dr = row(sc);
-        lv_obj_set_flex_align(dr, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-        lv_obj_set_style_pad_bottom(dr, 6, 0);
-        lv_obj_t *db = lv_button_create(dr);
-        lv_obj_set_size(db, LV_PCT(50), 30);
-        lv_obj_set_style_radius(db, 10, 0);
-        lv_obj_set_style_shadow_width(db, 0, 0);
-        lv_obj_set_style_bg_opa(db, LV_OPA_TRANSP, 0);
-        lv_obj_set_style_bg_color(db, lv_color_hex(C_BAD), LV_STATE_PRESSED);
-        lv_obj_set_style_bg_opa(db, LV_OPA_10, LV_STATE_PRESSED);
-        lv_obj_set_style_border_width(db, 1, 0);
-        lv_obj_set_style_border_color(db, lv_color_hex(C_BAD), 0);
-        lv_obj_t *dl = ui_label_create(db, _("GAME_DEL"), &fd_font_noto_14, C_BAD);
-        lv_obj_center(dl);
-        lv_obj_add_event_cb(db, del_cb, LV_EVENT_CLICKED, NULL);
-    }
+    add_delete_btn(sc);
     if (s_menu_y > 0) {
         lv_obj_update_layout(sc);
         lv_obj_scroll_to_y(sc, s_menu_y, LV_ANIM_OFF);
@@ -647,6 +669,7 @@ static void start(void)
     }
     if (s_pkg.plain) {
         s_nw = 0;
+        set_load();
         show_berry();
         return;
     }
@@ -947,6 +970,8 @@ static void berry_tick_cb(lv_timer_t *t)
         } else {
             fd_audio_feedback(true);
         }
+    } else if (m.sound == 2) {
+        fd_audio_alarm();
     } else if (m.sound >= 0) {
         fd_audio_feedback(m.sound == 1);
     }
@@ -1021,6 +1046,11 @@ static void show_berry(void)
     lv_obj_remove_style_all(s_bplay);
     lv_obj_set_pos(s_bplay, 0, top ? 0 : hud);
     lv_obj_set_size(s_bplay, W, H - hud);
+    if (s_pkg.plain && s_dir) {
+        plain_bg(true);
+        lv_obj_set_style_bg_color(s_bplay, lv_color_hex(0x111827), 0);
+        lv_obj_set_style_bg_opa(s_bplay, LV_OPA_COVER, 0);
+    }
     lv_obj_set_scrollable(s_bplay, false);
     lv_obj_set_clickable(s_bplay, false);
     s_bfx = lv_obj_create(s_body);   /* 5.1.0 lop hat tren cung, khong nhan cham */
@@ -1614,7 +1644,7 @@ static void build(lv_obj_t *scr)
         select_game(s_open_id);
         s_open_id[0] = 0;
     }
-    if (s_have_pkg && s_pkg.plain) start();
+    if (s_have_pkg && s_pkg.plain) show_plain_setup();
     else if (s_have_pkg) show_menu();
     else show_home();
     s_left_from = V_HOME;
@@ -1677,7 +1707,7 @@ static bool on_button(const fd_evt_button_t *b)
         if (pos == 3) reset_open();   /* Nut 4 = Dat lai; o tro choi chi cham (giong Home) */
         return true;
     case V_OVER: if (lv_tick_elaps(s_over_at) >= OVER_GUARD_MS) start(); return true;
-    case V_MSG: if (s_pkg.plain) start(); else show_menu(); return true;
+    case V_MSG: if (s_pkg.plain) show_plain_setup(); else show_menu(); return true;
     default: return true;   /* luoi, Cai dat, Ky luc: chi cham (giong Home) */
     }
 }
@@ -1689,7 +1719,7 @@ static bool on_back(void)
     if (s_dlg) { s_reset_dlg = false; s_del_dlg = false; dlg_close(); return true; }
     if (s_view == V_BERRY) {
         if (fd_berry_hold_back()) { fd_berry_event(FD_BERRY_EV_BACK, 0); return true; }
-        if (s_pkg.plain) return false;
+        if (s_pkg.plain) { show_plain_setup(); return true; }
         quit_open();
         return true;
     }

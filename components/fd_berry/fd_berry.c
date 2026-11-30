@@ -347,8 +347,15 @@ static int f_hud(bvm *vm)
 
 static int f_sound(bvm *vm)
 {
+    int v = 1;
+    if (be_top(vm) >= 1) {
+        if (be_isint(vm, 1)) v = (int)be_toint(vm, 1);
+        else v = be_tobool(vm, 1) ? 1 : 0;
+    }
+    if (v < 0) v = 0;
+    if (v > 2) v = 2;
     LOCK();
-    s_misc.sound = (be_top(vm) < 1 || be_tobool(vm, 1)) ? 1 : 0;
+    s_misc.sound = v;
     UNLOCK();
     be_return_nil(vm);
 }
@@ -609,6 +616,7 @@ static int f_opt(bvm *vm)
     const fd_berry_opts_t *o = &s_cfg.opts;
     static const struct { const char *k; size_t off; } T[] = {
         {"dir", offsetof(fd_berry_opts_t, dir)}, {"spd", offsetof(fd_berry_opts_t, spd)},
+        {"theme", offsetof(fd_berry_opts_t, dir)}, {"face", offsetof(fd_berry_opts_t, spd)},
         {"rep", offsetof(fd_berry_opts_t, rep)}, {"fall_ms", offsetof(fd_berry_opts_t, fall_ms)},
         {"min_ms", offsetof(fd_berry_opts_t, min_ms)}, {"every", offsetof(fd_berry_opts_t, every)},
         {"ramp_pct", offsetof(fd_berry_opts_t, ramp_pct)}, {"lives", offsetof(fd_berry_opts_t, lives)},
@@ -868,6 +876,14 @@ static int f_awake(bvm *vm)
     be_return_nil(vm);
 }
 
+/* Man hinh mo hop thoai xoa goi dang chay. */
+static int f_remove(bvm *vm)
+{
+    (void)vm;
+    cmd_push(FD_BERRY_CMD_REMOVE, NULL);
+    be_return_nil(vm);
+}
+
 bool fd_berry_cmd_take(fd_berry_cmd_t *out)
 {
     if (!s_mx || !out) return false;
@@ -956,7 +972,7 @@ static void reg_module(bvm *vm)
         {"pref_get", f_pref_get}, {"pref_set", f_pref_set}, {"session_begin", f_session_begin}, {"event", f_event},
         {"session_end", f_session_end}, {"tr", f_tr}, {"roll_box", f_roll_box}, {"roll_clear", f_roll_clear},
         {"roll_add", f_roll_add}, {"roll_run", f_roll_run}, {"roll_focus", f_roll_focus}, {"roll_mark", f_roll_mark}, {"roll_y", f_roll_y}, {"hold_back", f_hold_back},
-        {"awake", f_awake},
+        {"awake", f_awake}, {"remove", f_remove},
     };
     be_newmodule(vm);
     for (size_t i = 0; i < sizeof(F) / sizeof(F[0]); i++) {
