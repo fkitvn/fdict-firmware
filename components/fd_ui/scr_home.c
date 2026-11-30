@@ -4,9 +4,9 @@
  *   luoi 3 cot (Fluent Emoji 3D 48px + nhan Noto 14):
  *     Chinh ta   | Phan loai tu | Luyen tap      (4.5.3: khoi tu vung len dau)
  *     Dien tu    | Sap xep      | Nghe
- *     Lat tu     | Tu dien      | Dong bo
- *     Thong ke   | Cai dat
- *     roi cac feature trong danh sach dong bo (Nhai lai, Hứng từ, ...)
+ *     Lat tu     | (tinh nang dong bo: Nhai lai, Hung tu, ...)
+ *     Tu dien    | Dong bo      | Thong ke
+ *     Cai dat
  * 20/10: trang Home CUON DOC (khong con vua khit 228 px).
  */
 #include <stdio.h>
@@ -82,6 +82,7 @@ static const struct {
     {&img_tile_stats, "STATISTICS", FD_SCR_STATS},
     {&img_tile_settings, "SETTINGS", FD_SCR_SETTINGS},
 };
+#define FEAT_INSERT 7 /* sau Lat tu, truoc Tu dien: cho cu cua Nhai lai va Tro choi */
 
 static int feat_ver_cmp(const char *a, const char *b)
 {
@@ -137,6 +138,21 @@ static void kick_sync_if_idle(void)
     if (sst.state != FD_SYNC_CHECKING && sst.state != FD_SYNC_PUSHING && sst.state != FD_SYNC_PULLING) {
         fd_sync_check();
     }
+}
+
+/* Danh sach cu chi co Nhai lai. OTA giu file do va xoa danh sach tro choi, nen can dong bo lai mot lan. */
+static bool s_catalog_sync;
+
+static void kick_catalog_sync(void)
+{
+    if (s_catalog_sync) return;
+    for (int i = 0; i < s_ft_n; i++) if (!strcmp(s_ft[i].type, "berry")) return;
+    if (!fd_net_is_connected() || !fd_ota_is_paired()) return;
+    fd_sync_status_t sst;
+    fd_sync_get(&sst);
+    if (sst.state == FD_SYNC_CHECKING || sst.state == FD_SYNC_PUSHING || sst.state == FD_SYNC_PULLING) return;
+    s_catalog_sync = true;
+    kick_sync_if_idle();
 }
 
 static void feat_tiles_build(void);
@@ -248,6 +264,7 @@ static void feat_click(lv_event_t *e)
 static void feature_tick(void)
 {
     if (!s_grid) return;
+    kick_catalog_sync();
     bool online = fd_net_is_connected(), paired = fd_ota_is_paired();
     if (online != s_feat_net || paired != s_feat_pair) {
         s_feat_net = online;
@@ -440,6 +457,7 @@ static void feat_tiles_build(void)
         s_ft_lbl[i] = l;
         feat_paint_one(i);
         lv_obj_add_event_cb(b, feat_click, LV_EVENT_CLICKED, (void *)(intptr_t)i);
+        lv_obj_move_to_index(b, FEAT_INSERT + i);
     }
     grid_resize((int)(sizeof(TILES) / sizeof(TILES[0])) + s_ft_n);
 }
@@ -524,6 +542,7 @@ static void destroy(void)
     feat_ovl_close();
     s_stat = s_hint = s_ok = s_wifi = s_batt = s_grid = NULL;
     s_ft_n = 0;
+    s_catalog_sync = false;
     s_dl_id[0] = 0;
     memset(s_ft_btn, 0, sizeof(s_ft_btn));
     memset(s_ft_lbl, 0, sizeof(s_ft_lbl));
