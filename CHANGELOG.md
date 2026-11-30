@@ -5,6 +5,10 @@ Build ID (màn _Thông tin_) = 10 ký tự hex đầu (chữ thường) SHA256 c
 
 <!-- Quy ước ghi chú phát hành: một hai câu ngắn, tiếng Việt có dấu, không dùng ký tự đặc biệt như ngoặc kép, gạch chéo, hai chấm, chấm phẩy, gạch nối. -->
 
+## [5.5.6] - 2026-12-01
+
+- Từ điển đứng ngay sau Lật từ. Thứ tự tính năng là Bấm giờ, Nhại lại, Hứng từ, Bắn bóng.
+
 ## [5.5.5] - 2026-12-01
 
 - Thêm tính năng Bấm giờ. Đang đếm thì màn hình không tắt.
