@@ -908,3 +908,35 @@ esp_err_t fd_audio_feedback(bool correct)
     ESP_RETURN_ON_FALSE(s_fb[i], ESP_ERR_NO_MEM, TAG, "feedback");
     return post(s_fb[i], s_fb_n[i]);
 }
+
+/* Bao thuc: 6 tieng ngan, xen 988 Hz va 1480 Hz. */
+static int16_t *s_alarm;
+static size_t s_alarm_n;
+
+static int16_t *synth_alarm(size_t *out_n)
+{
+    const int on = SAMPLE_RATE * 90 / 1000, gap = SAMPLE_RATE * 70 / 1000, nbeep = 6;
+    size_t n = (size_t)(nbeep * (on + gap));
+    int16_t *b = heap_caps_malloc(n * sizeof(int16_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (!b) return NULL;
+    memset(b, 0, n * sizeof(int16_t));
+    const float a0 = lvl_tone_amp();
+    for (int t = 0; t < nbeep; t++) {
+        float f = (t % 2) ? 1480.0f : 988.0f;
+        int base = t * (on + gap);
+        for (int k = 0; k < on; k++) {
+            float env = k < 40 ? k / 40.0f : expf(-3.0f * (float)(k - 40) / on);
+            float ph = 2.0f * (float)M_PI * f * k / SAMPLE_RATE;
+            b[base + k] = (int16_t)(a0 * env * sinf(ph));
+        }
+    }
+    *out_n = n;
+    return b;
+}
+
+esp_err_t fd_audio_alarm(void)
+{
+    if (!s_alarm) s_alarm = synth_alarm(&s_alarm_n);
+    ESP_RETURN_ON_FALSE(s_alarm, ESP_ERR_NO_MEM, TAG, "alarm");
+    return post(s_alarm, s_alarm_n);
+}
