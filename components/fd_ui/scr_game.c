@@ -336,12 +336,6 @@ static const fd_game_entry_t *listed_pkg(void)
     return NULL;
 }
 
-static bool pkg_outdated(void)
-{
-    const fd_game_entry_t *g = listed_pkg();
-    return g && entry_state(g) == G_OLD;
-}
-
 /* ---------- widget nho ---------- */
 static lv_obj_t *label(lv_obj_t *p, const char *t, const lv_font_t *f, uint32_t col)
 {
