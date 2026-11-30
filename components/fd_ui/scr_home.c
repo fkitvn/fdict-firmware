@@ -4,12 +4,12 @@
  *   luoi 3 cot (Fluent Emoji 3D 48px + nhan Noto 14):
  *     Chinh ta   | Phan loai tu | Luyen tap      (4.5.3: khoi tu vung len dau)
  *     Dien tu    | Sap xep      | Nghe
- *     Lat tu     | (tinh nang dong bo: Nhai lai, Hung tu, ...)
- *     Tu dien    | Dong bo      | Thong ke
- *     Cai dat
+ *     Lat tu     | Tu dien      | tinh nang (Bam gio, Nhai lai, Hung tu, Ban bong)
+ *     Dong bo    | Thong ke     | Cai dat
  * 20/10: trang Home CUON DOC (khong con vua khit 228 px).
  */
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <time.h>
 #include "fd_batt.h"
@@ -83,7 +83,21 @@ static const struct {
     {&img_tile_stats, "STATISTICS", FD_SCR_STATS},
     {&img_tile_settings, "SETTINGS", FD_SCR_SETTINGS},
 };
-#define FEAT_INSERT 7 /* sau Lat tu, truoc Tu dien: cho cu cua Nhai lai va Tro choi */
+#define FEAT_INSERT 8 /* sau Lat tu va Tu dien */
+
+static int feat_rank(const char *id)
+{
+    static const char *const k[] = {"timer", "shadow", "catch", "balloon-pop"};
+    for (int i = 0; i < 4; i++) if (id && !strcmp(id, k[i])) return i;
+    return 4;
+}
+
+static int feat_cmp(const void *a, const void *b)
+{
+    const fd_feature_entry_t *x = a, *y = b;
+    int d = feat_rank(x->id) - feat_rank(y->id);
+    return d ? d : strcmp(x->id, y->id);
+}
 
 static int feat_ver_cmp(const char *a, const char *b)
 {
@@ -430,6 +444,7 @@ static void feat_tiles_build(void)
         s_ft_lbl[i] = NULL;
     }
     s_ft_n = fd_feature_list(s_ft, FD_FEAT_LIST_MAX);
+    if (s_ft_n > 1) qsort(s_ft, (size_t)s_ft_n, sizeof(s_ft[0]), feat_cmp);
     for (int i = 0; i < s_ft_n; i++) {
         lv_obj_t *b = lv_button_create(s_grid);
         lv_obj_remove_style_all(b);
