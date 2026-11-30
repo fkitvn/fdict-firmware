@@ -5,6 +5,10 @@ Build ID (màn _Thông tin_) = 10 ký tự hex đầu (chữ thường) SHA256 c
 
 <!-- Quy ước ghi chú phát hành: một hai câu ngắn, tiếng Việt có dấu, không dùng ký tự đặc biệt như ngoặc kép, gạch chéo, hai chấm, chấm phẩy, gạch nối. -->
 
+## [5.5.2] - 2026-11-30
+
+- Màn Đồng bộ hiện số tính năng đã lưu sau khi đồng bộ thành công.
+
 ## [5.5.1] - 2026-11-30
 
 - Nhại lại, Hứng từ, Đúng hay Sai và Bắn bóng bay hiện ngay sau ô Lật thẻ.

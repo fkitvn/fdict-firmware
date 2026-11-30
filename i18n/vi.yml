@@ -262,6 +262,7 @@ vi:
   SYNC_WORDS: 'Từ vựng'
   SYNC_SENTENCES: 'Câu ví dụ'
   SYNC_COLLECTIONS: 'Bộ từ'
+  SYNC_FEATURES: 'Tính năng'
   SYNC_LAST: 'Lần đồng bộ cuối'
   SYNC_PENDING: 'Kết quả chờ gửi'
   SYNC_STATE_OK: 'Đã đồng bộ'
