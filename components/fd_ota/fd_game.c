@@ -254,6 +254,7 @@ static bool parse_pkg(const cJSON *j, fd_game_cfg_t *c, bool need_script)
     c->runnable = fw_ok(c->min_fw);
     icon_cpy(c->icon, jstr(j, "icon"));
     ucpy(c->how, sizeof(c->how), jstr(j, "how"));
+    c->plain = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(j, "plain"));
     const cJSON *cf = cJSON_GetObjectItemCaseSensitive(j, "config");
     if (cJSON_IsObject(cf)) {
         c->fall_ms = clampi(jint(cf, "fall_ms", c->fall_ms), 800, 15000);

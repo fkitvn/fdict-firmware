@@ -63,6 +63,7 @@ LV_IMAGE_DECLARE(img_game_check);
 LV_IMAGE_DECLARE(img_game_joystick);
 LV_IMAGE_DECLARE(img_game_paw);
 LV_IMAGE_DECLARE(img_game_zap);
+LV_IMAGE_DECLARE(img_game_clock);
 LV_IMAGE_DECLARE(img_tile_spell);      /* 4.5.3 Fluent "Input latin letters" - Chinh ta */
 
 static const struct {
@@ -113,6 +114,7 @@ static const lv_image_dsc_t *feat_icon(const char *icon)
     if (icon && !strcmp(icon, "joystick")) return &img_game_joystick;
     if (icon && !strcmp(icon, "paw")) return &img_game_paw;
     if (icon && !strcmp(icon, "zap")) return &img_game_zap;
+    if (icon && !strcmp(icon, "clock")) return &img_game_clock;
     return &img_tile_repeat;
 }
 

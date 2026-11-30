@@ -124,6 +124,7 @@ LV_IMAGE_DECLARE(img_game_paw);
 LV_IMAGE_DECLARE(img_game_check);
 LV_IMAGE_DECLARE(img_game_joystick);
 LV_IMAGE_DECLARE(img_game_zap);
+LV_IMAGE_DECLARE(img_game_clock);
 LV_IMAGE_DECLARE(img_trophy);   /* 4.9.8 the ky luc */
 
 static void show_menu(void);
@@ -271,6 +272,7 @@ static const lv_image_dsc_t *game_icon(const char *icon)
     if (icon && !strcmp(icon, "basket")) return &img_game_basket;
     if (icon && !strcmp(icon, "joystick")) return &img_game_joystick;
     if (icon && !strcmp(icon, "zap")) return &img_game_zap;
+    if (icon && !strcmp(icon, "clock")) return &img_game_clock;
     return &img_game_joystick;
 }
 
@@ -447,7 +449,8 @@ static void dlg_close(void)
  * Doi tuy chon: luu NVS roi dung lai trang va giu vi tri cuon. */
 static lv_obj_t *s_menu_sc;
 static int32_t s_menu_y;                /* vi tri cuon can khoi phuc sau khi dung lai */
-static void go_menu_async(void *a) { (void)a; if (s_body) { s_menu_y = 0; show_menu(); } }
+static void start(void);
+static void go_menu_async(void *a) { (void)a; if (s_body) { s_menu_y = 0; if (s_pkg.plain) start(); else show_menu(); } }
 static void menu_keep_async(void *a)
 {
     (void)a;
@@ -468,7 +471,6 @@ static void opt_cb(lv_event_t *e)
     lv_async_call(menu_keep_async, NULL);
 }
 
-static void start(void);
 static void start_async(void *a) { (void)a; if (s_body && (s_view == V_MENU || s_view == V_OVER || s_view == V_MSG || s_view == V_HOME)) start(); }
 static void begin_cb(lv_event_t *e) { (void)e; lv_async_call(start_async, NULL); }
 
@@ -641,6 +643,11 @@ static void start(void)
         snprintf(t, sizeof(t), _("GAME_NEED_FW"), s_pkg.min_fw[0] ? s_pkg.min_fw : "?");
         fd_ui_toast(t);
         show_home();
+        return;
+    }
+    if (s_pkg.plain) {
+        s_nw = 0;
+        show_berry();
         return;
     }
     set_load();
@@ -919,9 +926,9 @@ static void berry_tick_cb(lv_timer_t *t)
     if (s_view != V_BERRY || !s_berry_on) return;
     bool p = paused();
     fd_berry_pause(p);
-    if (!p) lv_display_trigger_activity(NULL);
     fd_berry_misc_t m;
     uint32_t d = fd_berry_sync(g_ui_berry_tmp, &m);
+    if (!p && m.wake != 2) lv_display_trigger_activity(NULL);
     for (int i = 0; i < FD_BERRY_OBJ_MAX; i++)
         if (d & (1u << i)) berry_apply(i, &g_ui_berry_tmp[i]);
     berry_drain();
@@ -992,8 +999,11 @@ static void show_berry(void)
     }
     s_view = V_BERRY;
     body_reset();
-    s_bwords = malloc(sizeof(fd_berry_word_t) * (size_t)s_nw);
-    if (!s_bwords) { free(script); show_msg(_("MEMORY_ERROR"), NULL); return; }
+    s_bwords = NULL;
+    if (s_nw > 0) {
+        s_bwords = malloc(sizeof(fd_berry_word_t) * (size_t)s_nw);
+        if (!s_bwords) { free(script); show_msg(_("MEMORY_ERROR"), NULL); return; }
+    }
     for (int i = 0; i < s_nw; i++) {
         s_bwords[i].en = s_words[i].en;
         s_bwords[i].vi = s_words[i].vi;
@@ -1005,17 +1015,18 @@ static void show_berry(void)
     ui_btn_side_t side = ui_btn_side();
     bool top = side == UI_BTN_TOP;
     s_blives_max = 0;
-    mk_hud(top ? H - GM_HUD : 0, W);   /* tao du GM_LIVES cham (an), berry_hud hien theo so mang */
+    int hud = s_pkg.plain ? 0 : GM_HUD;
+    if (hud) mk_hud(top ? H - hud : 0, W);   /* tao du GM_LIVES cham (an), berry_hud hien theo so mang */
     s_bplay = lv_obj_create(s_body);
     lv_obj_remove_style_all(s_bplay);
-    lv_obj_set_pos(s_bplay, 0, top ? 0 : GM_HUD);
-    lv_obj_set_size(s_bplay, W, H - GM_HUD);
+    lv_obj_set_pos(s_bplay, 0, top ? 0 : hud);
+    lv_obj_set_size(s_bplay, W, H - hud);
     lv_obj_set_scrollable(s_bplay, false);
     lv_obj_set_clickable(s_bplay, false);
     s_bfx = lv_obj_create(s_body);   /* 5.1.0 lop hat tren cung, khong nhan cham */
     lv_obj_remove_style_all(s_bfx);
-    lv_obj_set_pos(s_bfx, 0, top ? 0 : GM_HUD);
-    lv_obj_set_size(s_bfx, W, H - GM_HUD);
+    lv_obj_set_pos(s_bfx, 0, top ? 0 : hud);
+    lv_obj_set_size(s_bfx, W, H - hud);
     lv_obj_set_scrollable(s_bfx, false);
     lv_obj_set_clickable(s_bfx, false);
     memset(s_part, 0, sizeof(s_part));
@@ -1023,7 +1034,7 @@ static void show_berry(void)
     static const char *const SIDE[] = {"top", "right", "bottom", "left"};
     int si = side == UI_BTN_TOP ? 0 : side == UI_BTN_RIGHT ? 1 : side == UI_BTN_BOTTOM ? 2 : 3;
     fd_berry_cfg_t cfg = {
-        .script = script, .len = len, .words = s_bwords, .nwords = s_nw, .w = W, .h = H - GM_HUD, .side = SIDE[si],
+        .script = script, .len = len, .words = s_bwords, .nwords = s_nw, .w = W, .h = H - hud, .side = SIDE[si],
         .measure = berry_measure,
     };
     /* fd.opt: cai dat nguoi choi + config goi (goi catch / berry) hoac mac dinh Hung tu dung san */
@@ -1603,7 +1614,8 @@ static void build(lv_obj_t *scr)
         select_game(s_open_id);
         s_open_id[0] = 0;
     }
-    if (s_have_pkg) show_menu();
+    if (s_have_pkg && s_pkg.plain) start();
+    else if (s_have_pkg) show_menu();
     else show_home();
     s_left_from = V_HOME;
 }
@@ -1665,7 +1677,7 @@ static bool on_button(const fd_evt_button_t *b)
         if (pos == 3) reset_open();   /* Nut 4 = Dat lai; o tro choi chi cham (giong Home) */
         return true;
     case V_OVER: if (lv_tick_elaps(s_over_at) >= OVER_GUARD_MS) start(); return true;
-    case V_MSG: show_menu(); return true;
+    case V_MSG: if (s_pkg.plain) start(); else show_menu(); return true;
     default: return true;   /* luoi, Cai dat, Ky luc: chi cham (giong Home) */
     }
 }
@@ -1675,7 +1687,12 @@ static bool on_back(void)
     if (s_gate_pair) return false;
     if (s_load_ovl) { load_ovl_close(); return true; }
     if (s_dlg) { s_reset_dlg = false; s_del_dlg = false; dlg_close(); return true; }
-    if (s_view == V_BERRY) { quit_open(); return true; }
+    if (s_view == V_BERRY) {
+        if (fd_berry_hold_back()) { fd_berry_event(FD_BERRY_EV_BACK, 0); return true; }
+        if (s_pkg.plain) return false;
+        quit_open();
+        return true;
+    }
     if (s_view == V_MENU) { s_menu_y = 0; return false; }
     if (s_view != V_HOME) { show_menu(); return true; }
     return false;
