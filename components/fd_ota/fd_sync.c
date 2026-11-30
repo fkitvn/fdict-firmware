@@ -16,7 +16,6 @@
 #include "fd_batt.h"
 #include "fd_net.h"
 #include "fd_feature.h"
-#include "fd_game.h"
 #include "fd_ota.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
@@ -139,19 +138,6 @@ static void apply_sync_modules(const cJSON *r)
             char *txt = cJSON_PrintUnformatted(wrap);
             if (txt) {
                 fd_feature_apply_sync(txt, strlen(txt));
-                cJSON_free(txt);
-            }
-            cJSON_Delete(wrap);
-        }
-    }
-    const cJSON *ga = cJSON_GetObjectItemCaseSensitive(r, "games");
-    if (cJSON_IsArray(ga)) {
-        cJSON *wrap = cJSON_CreateObject();
-        if (wrap) {
-            cJSON_AddItemReferenceToObject(wrap, "games", (cJSON *)ga);
-            char *txt = cJSON_PrintUnformatted(wrap);
-            if (txt) {
-                fd_game_apply_sync(txt, strlen(txt));
                 cJSON_free(txt);
             }
             cJSON_Delete(wrap);

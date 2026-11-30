@@ -1,5 +1,6 @@
 /* Tai tinh nang: danh sach + goi co ma nguon. Khong log token. */
 #include "fd_feature.h"
+#include <dirent.h>
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -206,7 +207,7 @@ bool fd_feature_local(const char *id, char *version, size_t n)
     char meta[80];
     snprintf(meta, sizeof(meta), "/data/features/%.31s/meta.json", id);
     size_t len = 0;
-    char *buf = read_all(meta, 512, &len);
+    char *buf = read_all(meta, 16 * 1024, &len);
     if (!buf) return false;
     cJSON *j = cJSON_Parse(buf);
     free(buf);
@@ -217,10 +218,25 @@ bool fd_feature_local(const char *id, char *version, size_t n)
     return ok;
 }
 
+static void icon_cpy(char *out, const char *in)
+{
+    out[0] = 0;
+    if (!in) return;
+    size_t n = 0;
+    for (; in[n] && n + 1 < FD_FEAT_ICON_LEN; n++) {
+        char c = in[n];
+        if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '-')) return;
+    }
+    if (in[n]) return;
+    memcpy(out, in, n);
+    out[n] = 0;
+}
+
 static bool entry_eq(const fd_feature_entry_t *a, const fd_feature_entry_t *b)
 {
-    return !strcmp(a->id, b->id) && !strcmp(a->version, b->version) && !strcmp(a->min_fw, b->min_fw) &&
-           !strcmp(a->sha256, b->sha256) && !strcmp(a->path, b->path) && a->size == b->size &&
+    return !strcmp(a->id, b->id) && !strcmp(a->name, b->name) && !strcmp(a->version, b->version) &&
+           !strcmp(a->min_fw, b->min_fw) && !strcmp(a->sha256, b->sha256) && !strcmp(a->path, b->path) &&
+           !strcmp(a->type, b->type) && !strcmp(a->icon, b->icon) && a->size == b->size &&
            a->supported == b->supported;
 }
 
@@ -240,13 +256,18 @@ static int parse_list(const char *buf, size_t len, fd_feature_entry_t *tmp, int 
             fd_feature_entry_t cand;
             memset(&cand, 0, sizeof(cand));
             ucpy(cand.id, sizeof(cand.id), id);
+            ucpy(cand.name, sizeof(cand.name), jstr(it, "name")[0] ? jstr(it, "name") : id);
             ucpy(cand.version, sizeof(cand.version), jstr(it, "version"));
             ucpy(cand.min_fw, sizeof(cand.min_fw), jstr(it, "min_fw"));
             ucpy(cand.path, sizeof(cand.path), path);
+            ucpy(cand.type, sizeof(cand.type), jstr(it, "type"));
+            icon_cpy(cand.icon, jstr(it, "icon"));
             for (int k = 0; k < 64; k++) cand.sha256[k] = (char)((sha[k] >= 'A' && sha[k] <= 'F') ? sha[k] + 32 : sha[k]);
+            cand.sha256[64] = 0;
             cand.size = jint(it, "size");
             if (cand.size < 0 || cand.size > FD_FEAT_PKG_MAX) cand.size = 0;
-            cand.supported = !strcmp(jstr(it, "type"), "shadow") && fw_ok(cand.min_fw);
+            bool kind = !strcmp(cand.type, "shadow") || !strcmp(cand.type, "berry");
+            cand.supported = kind && fw_ok(cand.min_fw);
             int dup = -1;
             for (int k = 0; k < n; k++) if (!strcmp(tmp[k].id, cand.id)) { dup = k; break; }
             if (dup >= 0) {
@@ -288,8 +309,33 @@ static void load_shadow_bad_locked(void)
     }
 }
 
+/* Goi cu nam o /data/games/<id>/game.json. Chuyen sang /data/features/<id>/feature.json. */
+static void migrate_games(void)
+{
+    DIR *d = opendir("/data/games");
+    if (!d) return;
+    mkdir(ROOT, 0775);
+    struct dirent *e;
+    while ((e = readdir(d)) != NULL) {
+        if (!safe_id(e->d_name)) continue;
+        char src[80], dst[80];
+        snprintf(src, sizeof(src), "/data/games/%.31s", e->d_name);
+        snprintf(dst, sizeof(dst), ROOT "/%.31s", e->d_name);
+        struct stat sb;
+        if (stat(dst, &sb) != 0) rename(src, dst);
+        char oldp[96], newp[96];
+        snprintf(oldp, sizeof(oldp), "%s/game.json", dst);
+        snprintf(newp, sizeof(newp), "%s/feature.json", dst);
+        if (stat(newp, &sb) != 0 && stat(oldp, &sb) == 0) rename(oldp, newp);
+    }
+    closedir(d);
+    unlink("/data/games/list.json");
+    rmdir("/data/games");
+}
+
 void fd_feature_load_cache(void)
 {
+    migrate_games();
     ensure_mx();
     xSemaphoreTake(s_mx, portMAX_DELAY);
     if (!s_cache_loaded) {
@@ -320,6 +366,18 @@ bool fd_feature_has_list(void)
     bool have = s_have_list;
     xSemaphoreGive(s_mx);
     return have;
+}
+
+int fd_feature_list(fd_feature_entry_t *out, int cap)
+{
+    if (!out || cap <= 0) return 0;
+    fd_feature_load_cache();
+    ensure_mx();
+    xSemaphoreTake(s_mx, portMAX_DELAY);
+    int n = s_n < cap ? s_n : cap;
+    if (n > 0) memcpy(out, s_list, sizeof(*out) * (size_t)n);
+    xSemaphoreGive(s_mx);
+    return n;
 }
 
 bool fd_feature_apply_sync(const char *buf, size_t len)
@@ -458,7 +516,15 @@ static void install_task(void *arg)
         j = buf ? cJSON_ParseWithLength(buf, len) : NULL;
         free(buf);
         const char *script = j ? jstr(j, "script") : "";
-        if (!j || strcmp(jstr(j, "id"), e->id) != 0 || strcmp(jstr(j, "type"), "shadow") != 0 || !strstr(script, e->id))
+        const char *type = j ? jstr(j, "type") : "";
+        bool shadow = !strcmp(type, "shadow");
+        bool berry = !strcmp(type, "berry");
+        size_t sl = strlen(script);
+        if (!j || strcmp(jstr(j, "id"), e->id) != 0 || (e->type[0] && strcmp(type, e->type) != 0) || (!shadow && !berry))
+            strlcpy(err, "format", sizeof(err));
+        else if (shadow && (sl == 0 || sl > 32 * 1024 || !strstr(script, e->id) || sb.st_size > 64 * 1024))
+            strlcpy(err, "format", sizeof(err));
+        else if (berry && (sl == 0 || sl > FD_FEAT_SCRIPT_MAX))
             strlcpy(err, "format", sizeof(err));
         else if (!fw_ok(jstr(j, "min_fw"))) strlcpy(err, "min_fw", sizeof(err));
     }
@@ -469,10 +535,11 @@ static void install_task(void *arg)
         if ((mkdir(ROOT, 0775) != 0 && errno != EEXIST) || (mkdir(dir, 0775) != 0 && errno != EEXIST)) strlcpy(err, "fs", sizeof(err));
         else if (rename(DL_TMP, pkg) != 0) strlcpy(err, "fs", sizeof(err));
         else {
-            char body[96], bad[80];
-            snprintf(body, sizeof(body), "{\"id\":\"%.31s\",\"version\":\"%.15s\",\"type\":\"shadow\"}", e->id, e->version);
-            if (!write_text(meta, body)) strlcpy(err, "fs", sizeof(err));
+            cJSON_DeleteItemFromObjectCaseSensitive(j, "script");
+            char *meta_txt = cJSON_PrintUnformatted(j);
+            if (!meta_txt || !write_text(meta, meta_txt)) strlcpy(err, "fs", sizeof(err));
             else {
+                char bad[80];
                 snprintf(bad, sizeof(bad), ROOT "/%.31s/bad", e->id);
                 unlink(bad);
                 ensure_mx();
@@ -480,6 +547,7 @@ static void install_task(void *arg)
                 if (!strcmp(e->id, "shadow")) { s_bad_loaded = true; s_bad_ver[0] = 0; }
                 xSemaphoreGive(s_mx);
             }
+            cJSON_free(meta_txt);
         }
     }
     cJSON_Delete(j);

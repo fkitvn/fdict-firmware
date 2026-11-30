@@ -11,18 +11,24 @@ extern "C" {
 #endif
 
 #define FD_FEAT_ID_LEN  32
+#define FD_FEAT_NAME_LEN 48
+#define FD_FEAT_ICON_LEN 16
+#define FD_FEAT_TYPE_LEN 16
 #define FD_FEAT_VER_LEN 16
 #define FD_FEAT_PATH_LEN 160
 #define FD_FEAT_LIST_MAX 8
-#define FD_FEAT_PKG_MAX (64 * 1024)
-#define FD_FEAT_SCRIPT_MAX (32 * 1024)   /* 5.4.0, khop server */
+#define FD_FEAT_PKG_MAX (128 * 1024)
+#define FD_FEAT_SCRIPT_MAX (64 * 1024)
 
 typedef struct {
     char id[FD_FEAT_ID_LEN];
+    char name[FD_FEAT_NAME_LEN];
     char version[FD_FEAT_VER_LEN];
     char min_fw[FD_FEAT_VER_LEN];
     char sha256[65];
     char path[FD_FEAT_PATH_LEN];
+    char type[FD_FEAT_TYPE_LEN];
+    char icon[FD_FEAT_ICON_LEN];
     int size;
     bool supported;
 } fd_feature_entry_t;
@@ -45,6 +51,7 @@ typedef struct {
 bool fd_feature_local(const char *id, char *version, size_t n);
 void fd_feature_load_cache(void);
 bool fd_feature_has_list(void);
+int fd_feature_list(fd_feature_entry_t *out, int cap);
 bool fd_feature_apply_sync(const char *buf, size_t len);
 void fd_feature_mark_broken(const char *id);
 bool fd_feature_is_broken(const char *id, const char *installed_ver);

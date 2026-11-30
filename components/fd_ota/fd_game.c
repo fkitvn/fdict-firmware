@@ -1,6 +1,6 @@
 /* 4.8.0 Tro choi: danh sach + tai + cai goi tro choi (xem fd_game.h). KHONG log token / header.
  * Moi viec mang chay trong task rieng (8 KB, tu xoa khi xong), UI chi doc trang thai.
- * 4.9.7: nhieu slot /data/games/<id>/ (game.json = goi tai ve, meta.json = goi bo script), cache danh sach
+ * 4.9.7: nhieu slot /data/games/<id>/ (feature.json = goi tai ve, meta.json = goi bo script), cache danh sach
  * /data/games/list.json; slot cu /data/game/ duoc chuyen sang khi dung lan dau. */
 #include "fd_game.h"
 #include <dirent.h>
@@ -26,8 +26,8 @@
 
 static const char *TAG = "fd_game";
 
-#define GROOT      "/data/games"
-#define LIST_CACHE GROOT "/list.json"
+#define GROOT      "/data/features"
+#define LIST_CACHE "/data/games/list.json"
 #define LEGACY_DIR "/data/game"            /* 4.8.0 - 4.9.6: mot slot */
 #define DL_TMP     "/data/game.dl"
 #define LIST_TMP   "/data/game_list.tmp"
@@ -316,13 +316,13 @@ static bool write_meta(cJSON *pkg, const char *id)
     return ok;
 }
 
-/* Dua file goi da kiem (src) vao slot cua id: game.json cu -> game.old, src -> game.json, ghi meta. */
+/* Dua file goi da kiem (src) vao slot cua id: feature.json cu -> game.old, src -> feature.json, ghi meta. */
 static bool slot_put(const char *src, cJSON *pkg, const char *id)
 {
     char dir[64], cur[80], old[80];
     snprintf(dir, sizeof(dir), GROOT "/%s", id);
     if ((mkdir(GROOT, 0775) != 0 && errno != EEXIST) || (mkdir(dir, 0775) != 0 && errno != EEXIST)) return false;
-    slot_file(cur, sizeof(cur), id, "game.json");
+    slot_file(cur, sizeof(cur), id, "feature.json");
     slot_file(old, sizeof(old), id, "game.old");
     struct stat sb;
     unlink(old);
@@ -377,7 +377,7 @@ static bool rm_tree(const char *dir, int depth)
 }
 static void rm_tree1(const char *dir) { rm_tree(dir, 2); }
 
-/* 4.9.7: chuyen slot cu /data/game/game.json (neu la goi Berry hop le) sang /data/games/<id>/, xoa slot cu. */
+/* 4.9.7: chuyen slot cu /data/game/feature.json (neu la goi Berry hop le) sang /data/games/<id>/, xoa slot cu. */
 static bool s_inited;
 static void ensure_init(void)
 {
@@ -411,7 +411,7 @@ bool fd_game_load(const char *id, fd_game_cfg_t *out)
         ok = j && parse_pkg(j, &c, false) && !strcmp(c.id, id);
         cJSON_Delete(j);
         if (!ok) {   /* meta hong / thieu: doc goi day du */
-            slot_file(path, sizeof(path), id, "game.json");
+            slot_file(path, sizeof(path), id, "feature.json");
             j = load_json(path, FD_GAME_PKG_MAX);
             ok = j && parse_pkg(j, &c, true) && !strcmp(c.id, id);
             if (ok) write_meta(j, id);
@@ -451,7 +451,7 @@ char *fd_game_script(const char *id, size_t *len)
     if (!id || !safe_id(id)) return NULL;
     ensure_init();
     char path[80];
-    slot_file(path, sizeof(path), id, "game.json");
+    slot_file(path, sizeof(path), id, "feature.json");
     cJSON *j = load_json(path, FD_GAME_PKG_MAX);
     fd_game_cfg_t c;
     char *out = NULL;
@@ -493,23 +493,35 @@ bool fd_game_reset(void)
     xSemaphoreTake(s_mx, portMAX_DELAY);
     s_gen++;   /* task tai / danh sach dang chay se bo ket qua */
     s_igen++;
-    bool ok = rm_tree(GROOT, 3);   /* moi slot <id>/ (game.json, meta.json, game.old, .tmp) + list.json */
-    ok = rm_tree(LEGACY_DIR, 2) && ok;
+    char ids[FD_GAME_INST_MAX][FD_GAME_ID_LEN];
+    int n = 0;
+    DIR *d = opendir(GROOT);
+    if (d) {
+        struct dirent *e;
+        while (n < FD_GAME_INST_MAX && (e = readdir(d)) != NULL) {
+            if (!safe_id(e->d_name)) continue;
+            char path[80];
+            snprintf(path, sizeof(path), GROOT "/%s/meta.json", e->d_name);
+            cJSON *j = load_json(path, 16 * 1024);
+            fd_game_cfg_t c;
+            if (j && parse_pkg(j, &c, false)) strlcpy(ids[n++], e->d_name, FD_GAME_ID_LEN);
+            cJSON_Delete(j);
+        }
+        closedir(d);
+    }
+    bool ok = rm_tree(LEGACY_DIR, 2);
+    for (int i = 0; i < n; i++) {
+        char dir[80];
+        snprintf(dir, sizeof(dir), GROOT "/%s", ids[i]);
+        if (!rm_tree(dir, 2)) ok = false;
+    }
     unlink(DL_TMP);
     unlink(LIST_TMP);
-    mkdir(GROOT, 0775);
     if (s_list) memset(s_list, 0, sizeof(fd_game_entry_t) * FD_GAME_LIST_MAX);
     s_n = 0;
     s_have_list = false;
     s_cache_loaded = true;
-    /* kiem lai: GROOT phai rong */
     int left = 0;
-    DIR *d = opendir(GROOT);
-    if (d) {
-        struct dirent *e;
-        while ((e = readdir(d)) != NULL) if (strcmp(e->d_name, ".") && strcmp(e->d_name, "..")) left++;
-        closedir(d);
-    }
     struct stat sb;
     if (stat(LEGACY_DIR, &sb) == 0) left++;
     xSemaphoreGive(s_mx);

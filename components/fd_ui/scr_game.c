@@ -37,6 +37,13 @@
 #include "ui_priv.h"
 
 static const char *TAG = "scr_game";
+static char s_open_id[FD_GAME_ID_LEN];
+
+void fd_ui_open_berry(const char *id)
+{
+    strlcpy(s_open_id, id ? id : "", sizeof(s_open_id));
+    fd_ui_show(FD_SCR_GAMES);
+}
 
 #define C_OK       0x16A34A
 #define C_BAD      0xDC2626
@@ -599,20 +606,6 @@ static void start(void)
         fd_ui_toast(t);
         show_home();
         return;
-    }
-    if (fd_net_is_connected() && fd_ota_is_paired() && strcmp(s_dl_fail_id, s_cur) != 0 && pkg_outdated()) {
-        const fd_game_entry_t *lg = listed_pkg();
-        fd_game_entry_t g;
-        bool have = lg != NULL && lg->supported;
-        if (have) g = *lg;
-        if (have) {
-            show_home();
-            char t[48];
-            snprintf(t, sizeof(t), _("GAME_DL_PCT"), 0);
-            load_ovl_open(t);
-            dl_begin(&g, NULL);
-            return;
-        }
     }
     set_load();
     if (!fd_sync_ready()) {
@@ -1467,7 +1460,6 @@ static void reset_open(void)
     ui_dialog_btn(r, _("GAME_RESET_OK"), false, reset_ok_cb, NULL);
 }
 
-static void reset_cb(lv_event_t *e) { (void)e; if (s_view == V_HOME) reset_open(); }
 
 /* ---------- 5.0.1 XOA MOT TRO CHOI ---------- */
 static bool s_del_dlg;
@@ -1545,58 +1537,9 @@ static void del_cb(lv_event_t *e)
     ui_dialog_btn(r, _("GAME_DEL_OK"), false, del_ok_cb, NULL);
 }
 
-static void on_timer_cb(lv_timer_t *t) { (void)t; if (s_view == V_HOME) on_render(); }
-
 static void show_home(void)
 {
-    s_view = V_HOME;
-    dlg_close();
-    body_reset();
-    lv_obj_set_scrollable(s_body, true);
-    lv_obj_set_scroll_dir(s_body, LV_DIR_VER);
-    lv_obj_t *t = label(s_body, _("GAMES"), &fd_font_noto_18, FD_COLOR_PRIMARY_TEXT);
-    lv_obj_set_style_text_align(t, LV_TEXT_ALIGN_LEFT, 0);
-    s_grid = lv_obj_create(s_body);
-    lv_obj_remove_style_all(s_grid);
-    lv_obj_set_size(s_grid, lv_pct(100), LV_SIZE_CONTENT);
-    lv_obj_set_scrollable(s_grid, false);
-    lv_obj_set_flex_flow(s_grid, LV_FLEX_FLOW_ROW_WRAP);
-    lv_obj_set_flex_align(s_grid, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
-    lv_obj_set_style_pad_row(s_grid, GT_GAP_ROW, 0);
-    lv_obj_set_style_pad_column(s_grid, GT_GAP_COL, 0);
-    lv_obj_t *sr = row(s_body);
-    s_list_spin = lv_spinner_create(sr);
-    lv_obj_set_size(s_list_spin, 18, 18);
-    lv_spinner_set_anim_params(s_list_spin, 900, 220);
-    lv_obj_set_style_arc_width(s_list_spin, 2, LV_PART_MAIN);
-    lv_obj_set_style_arc_width(s_list_spin, 2, LV_PART_INDICATOR);
-    lv_obj_set_style_arc_color(s_list_spin, lv_color_hex(FD_COLOR_BORDER), LV_PART_MAIN);
-    lv_obj_set_style_arc_color(s_list_spin, lv_color_hex(FD_COLOR_PRIMARY), LV_PART_INDICATOR);
-    lv_obj_set_hidden(s_list_spin, true);
-    s_on_status = ui_label_create(sr, "", &fd_font_noto_14, FD_COLOR_TEXT_MUTED);
-    lv_label_set_long_mode(s_on_status, LV_LABEL_LONG_WRAP);
-    lv_obj_set_style_max_width(s_on_status, lv_pct(85), 0);
-    lv_obj_set_style_text_align(s_on_status, LV_TEXT_ALIGN_CENTER, 0);
-    /* 4.9.7: Dat lai (xoa moi game da tai + ky luc + cai dat); Nut 4 cung mo */
-    lv_obj_t *rr = row(s_body);
-    lv_obj_set_style_pad_top(rr, 4, 0);
-    ui_gate_btn(rr, _("GAME_RESET"), false, reset_cb);
-    s_on_seen = FD_GAME_IDLE;
-    s_on_net = fd_net_is_connected();
-    s_on_pair = fd_ota_is_paired();
-    fd_game_status_t st;
-    fd_game_get(&st);
-    if (st.state != FD_GAME_DOWNLOADING) s_dl_id[0] = 0;
-    s_list_seq = st.list_seq;
-    inst_reload();
-    if (!s_entries) s_entries = ps_alloc(sizeof(fd_game_entry_t) * FD_GAME_LIST_MAX);
-    s_nentries = s_entries ? fd_game_list_cached(s_entries, FD_GAME_LIST_MAX) : 0;
-    grid_build();
-    update_status_label();
-    if (!fd_game_has_list()) kick_sync_if_idle();
-    s_on_seen = st.state == FD_GAME_DOWNLOADING ? FD_GAME_IDLE : st.state;
-    on_render();
-    s_on_timer = lv_timer_create(on_timer_cb, 300, NULL);
+    fd_ui_show(FD_SCR_HOME);
 }
 
 /* ---------- thoat giua van ---------- */
@@ -1619,7 +1562,11 @@ static void build(lv_obj_t *scr)
     s_body = ui_page_create(scr);
     s_gate_pair = !fd_ota_is_paired();   /* 4.9.0: nhu Luyen tap va cac mo-dun hoc: chua dang nhap thi khong choi */
     if (s_gate_pair) { s_view = V_HOME; s_left_from = V_HOME; ui_pair_gate(s_body); return; }
-    if (s_left_from == V_MENU) show_menu();
+    if (s_open_id[0]) {
+        select_game(s_open_id);
+        s_open_id[0] = 0;
+    }
+    if (s_have_pkg) show_menu();
     else show_home();
     s_left_from = V_HOME;
 }
@@ -1692,7 +1639,7 @@ static bool on_back(void)
     if (s_load_ovl) { load_ovl_close(); return true; }
     if (s_dlg) { s_reset_dlg = false; s_del_dlg = false; dlg_close(); return true; }
     if (s_view == V_BERRY) { quit_open(); return true; }
-    if (s_view == V_MENU) { s_menu_y = 0; show_home(); return true; }
+    if (s_view == V_MENU) { s_menu_y = 0; return false; }
     if (s_view != V_HOME) { show_menu(); return true; }
     return false;
 }

@@ -46,6 +46,8 @@ void fd_sleep_after_wake(void);
 esp_err_t fd_ui_start(fd_scr_t first);
 /* Chuyen man (an toan tu bat ky task/callback nao). */
 void fd_ui_show(fd_scr_t scr);
+/* Mo man choi cua mot feature berry da cai. */
+void fd_ui_open_berry(const char *id);
 /* Che do nha phat trien (Cai dat), luu NVS fd/devmode, mac dinh tat. */
 bool fd_ui_devmode_get(void);
 /* Thong bao ngan (vien bo tron gan day man, tu an ~1.2s, goi lai thi khoi dong lai, khong chong).
