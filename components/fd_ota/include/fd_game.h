@@ -58,7 +58,7 @@ typedef struct {
     int ramp_pct;    /* len cap: thoi gian *= ramp_pct / 100 */
     int lives;
     char icon[FD_GAME_ICON_LEN];   /* 4.9.2 */
-    char how[FD_GAME_HOW_LEN];     /* 5.1.0: "how" tuy chon, cach choi hien tren man rieng game */
+    char how[FD_GAME_HOW_LEN];     /* 5.1.0: "how" tuy chon, mo ta ngan, khong phai huong dan nut */
 } fd_game_cfg_t;
 
 typedef enum {

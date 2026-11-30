@@ -11,7 +11,8 @@
  *   Cham vao cong cung chon cong do. Giu Nut 1 = quay lai (tam dung + hoi thoat), giu Nut 2 = bang nhanh (tam dung).
  *
  * Tu vung: kho tu da dong bo tren may (fd_sync_build_spell: theo Bo tu dang chon + uu tien hoc, offline 100%),
- * (4.9.4: ca goi tai ve cung vay; truong words cua goi bi bo qua). Khong tai them gi khi choi, khong gui ket qua len may chu (giai doan 1).
+ * (4.9.4: ca goi tai ve cung vay; truong words cua goi bi bo qua). Khong tai them gi khi choi.
+ * 5.5.4: het luot hoac thoat giua chung ghi mot phien hoc (khong cham tung tu), giong Nhai lai.
  * 4.9.6: firmware KHONG con tro choi dung san. Moi tro choi (ca Hung tu, Dung hay Sai) la goi Berry tai tu may chu
  * (web-app server/assets/games/<id>/). 4.9.7: moi game mot slot /data/games/<id>/ (LittleFS), danh sach cache /data/games/list.json
  * hien ngay roi tai ngam; game da cai choi duoc khi offline; nut Dat lai xoa slot + cache + NVS gs/gr; nut Bat dau o cuoi trang.
@@ -93,6 +94,8 @@ static bool s_gate_pair;                /* 4.9.0: chua dang nhap -> cong Dang nh
 
 /* 4.9.0 tro choi Berry (goi type berry) */
 static bool s_berry_on;
+static bool s_sess_open;
+static char s_sess_mod[16];
 static fd_berry_word_t *s_bwords;       /* tro vao s_words, giu den khi VM dung */
 static lv_obj_t *s_bplay, *s_bo[FD_BERRY_OBJ_MAX], *s_bl[FD_BERRY_OBJ_MAX], *s_bs[FD_BERRY_OBJ_MAX];
 /* dung chung g_ui_berry_cur / g_ui_berry_tmp trong ui_widgets.c (PSRAM) */
@@ -364,9 +367,47 @@ static void timers_stop(void)
     if (s_on_timer) { lv_timer_delete(s_on_timer); s_on_timer = NULL; }
 }
 
+static bool play_kind(const char *k)
+{
+    return k && (!strcmp(k, "balloon-pop") || !strcmp(k, "catch") || !strcmp(k, "true-false"));
+}
+
+static void berry_cmd(const fd_berry_cmd_t *c)
+{
+    switch (c->type) {
+    case FD_BERRY_CMD_SESS_BEGIN:
+        if (!play_kind(c->arg)) break;
+        fd_sync_session_begin(c->arg);
+        strlcpy(s_sess_mod, c->arg, sizeof(s_sess_mod));
+        s_sess_open = true;
+        break;
+    case FD_BERRY_CMD_EVENT:
+        if (play_kind(c->arg)) fd_sync_event_session(c->arg);
+        break;
+    case FD_BERRY_CMD_SESS_END:
+        fd_sync_session_end();
+        s_sess_open = false;
+        break;
+    default:
+        break;
+    }
+}
+
+static void berry_drain(void)
+{
+    fd_berry_cmd_t c;
+    while (fd_berry_cmd_take(&c)) berry_cmd(&c);
+}
+
 static void berry_stop(void)
 {
     if (s_berry_on) {
+        berry_drain();
+        if (s_sess_open && play_kind(s_sess_mod)) {
+            fd_sync_event_session(s_sess_mod);
+            fd_sync_session_end();
+            s_sess_open = false;
+        }
         fd_berry_stop();
         s_berry_on = false;
     }
@@ -480,9 +521,10 @@ static void show_menu(void)
     }
     bool o_dir, o_spd;
     cur_opts(&o_dir, &o_spd);
-    lv_obj_t *h = label(sc, s_pkg.how[0] ? s_pkg.how : !o_dir ? _("GAME_BERRY_HOW") : ui_btn_vertical() ? _("GAME_HOW_V") : _("GAME_HOW_H"),
-                        &fd_font_noto_14, FD_COLOR_TEXT_MUTED);
-    lv_obj_set_style_text_align(h, LV_TEXT_ALIGN_LEFT, 0);
+    if (s_pkg.how[0]) {
+        lv_obj_t *h = label(sc, s_pkg.how, &fd_font_noto_14, FD_COLOR_TEXT_MUTED);
+        lv_obj_set_style_text_align(h, LV_TEXT_ALIGN_LEFT, 0);
+    }
 
     /* 4.9.8: ky luc = the nho (cup + diem cao nhat) ngay truoc Cai dat; chi diem cao nhat, khong bang top 5 */
     {
@@ -882,6 +924,7 @@ static void berry_tick_cb(lv_timer_t *t)
     uint32_t d = fd_berry_sync(g_ui_berry_tmp, &m);
     for (int i = 0; i < FD_BERRY_OBJ_MAX; i++)
         if (d & (1u << i)) berry_apply(i, &g_ui_berry_tmp[i]);
+    berry_drain();
     for (int k = 0; k < m.nburst && k < FD_BERRY_BURST_Q; k++) part_burst(&m.burst[k]);
     if (!p) part_step(GM_TICK_MS);
     if (m.hud_dirty) {
