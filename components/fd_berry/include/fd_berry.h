@@ -41,6 +41,8 @@
  *       | fd.roll_mark(i, n, est_ms): them moc mot cau de cuon lien tuc
  *       | fd.roll_y(): khung chu cuon do C ve (cham dung, vuot tay, 3 giay tu cuon lai, khong nuot vuot mep)
  *     fd.hold_back(bool): true = vuot mep / giu Nut 1 goi back() trong script thay vi thoat man
+ *     fd.awake(bool): true = dang mo thi khong tat man hinh. false = het gio cho nhu binh thuong.
+ *       Khong goi = giu hanh vi cu (man tinh nang dang mo thi khong tat).
  *     Lenh am thanh, phien hoc, ghi NVS xep hang, man hinh (task LVGL) thuc hien.
  * Gioi han: bo nho 512 KB (PSRAM), moi lan goi ham script toi da FD_BERRY_FRAME_MS (init FD_BERRY_INIT_MS), qua han
  * -> loi timeout, tro choi dung lai va bao loi. Khong file, mang, os, sys. */
@@ -136,6 +138,7 @@ typedef struct {
     bool hud_dirty;
     int score, lives, level, combo;
     int sound;                  /* -1 khong, 0 sai, 1 dung */
+    int8_t wake;                /* 0 chua goi fd.awake, 1 giu sang, 2 cho man tat */
     char say[48];
     int over_score, over_right, over_level;   /* over_right < 0 = khong co */
     char err[96];

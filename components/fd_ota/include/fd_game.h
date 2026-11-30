@@ -52,6 +52,7 @@ typedef struct {
     char min_fw[FD_GAME_VER_LEN];
     bool runnable;   /* firmware dang chay >= min_fw */
     bool broken;     /* 5.4.9: goi tung gap loi kich ban Berry */
+    bool plain;      /* 5.5.5: mo thang script, khong can bo tu */
     int fall_ms;     /* thoi gian the di het san o toc do Vua, the dau tien */
     int min_ms;      /* nhanh nhat */
     int every;       /* moi every cau dung thi len cap */
