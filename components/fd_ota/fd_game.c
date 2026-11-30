@@ -501,7 +501,7 @@ bool fd_game_reset(void)
         while (n < FD_GAME_INST_MAX && (e = readdir(d)) != NULL) {
             if (!safe_id(e->d_name)) continue;
             char path[80];
-            snprintf(path, sizeof(path), GROOT "/%s/meta.json", e->d_name);
+            snprintf(path, sizeof(path), GROOT "/%.31s/meta.json", e->d_name);
             cJSON *j = load_json(path, 16 * 1024);
             fd_game_cfg_t c;
             if (j && parse_pkg(j, &c, false)) strlcpy(ids[n++], e->d_name, FD_GAME_ID_LEN);
@@ -512,7 +512,7 @@ bool fd_game_reset(void)
     bool ok = rm_tree(LEGACY_DIR, 2);
     for (int i = 0; i < n; i++) {
         char dir[80];
-        snprintf(dir, sizeof(dir), GROOT "/%s", ids[i]);
+        snprintf(dir, sizeof(dir), GROOT "/%.31s", ids[i]);
         if (!rm_tree(dir, 2)) ok = false;
     }
     unlink(DL_TMP);
