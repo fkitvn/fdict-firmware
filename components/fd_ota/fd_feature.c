@@ -368,6 +368,16 @@ bool fd_feature_has_list(void)
     return have;
 }
 
+int fd_feature_count(void)
+{
+    fd_feature_load_cache();
+    ensure_mx();
+    xSemaphoreTake(s_mx, portMAX_DELAY);
+    int n = s_have_list ? s_n : 0;
+    xSemaphoreGive(s_mx);
+    return n;
+}
+
 int fd_feature_list(fd_feature_entry_t *out, int cap)
 {
     if (!out || cap <= 0) return 0;

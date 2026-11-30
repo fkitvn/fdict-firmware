@@ -262,6 +262,7 @@ en:
   SYNC_WORDS: 'Words'
   SYNC_SENTENCES: 'Sentences'
   SYNC_COLLECTIONS: 'Collections'
+  SYNC_FEATURES: 'Features'
   SYNC_LAST: 'Last sync'
   SYNC_PENDING: 'Unsent results'
   SYNC_STATE_OK: 'Up to date'

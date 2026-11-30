@@ -51,6 +51,7 @@ typedef struct {
 bool fd_feature_local(const char *id, char *version, size_t n);
 void fd_feature_load_cache(void);
 bool fd_feature_has_list(void);
+int fd_feature_count(void);
 int fd_feature_list(fd_feature_entry_t *out, int cap);
 bool fd_feature_apply_sync(const char *buf, size_t len);
 void fd_feature_mark_broken(const char *id);
