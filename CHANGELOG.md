@@ -5,6 +5,10 @@ Build ID (màn _Thông tin_) = 10 ký tự hex đầu (chữ thường) SHA256 c
 
 <!-- Quy ước ghi chú phát hành: một hai câu ngắn, tiếng Việt có dấu, không dùng ký tự đặc biệt như ngoặc kép, gạch chéo, hai chấm, chấm phẩy, gạch nối. -->
 
+## [5.5.4] - 2026-11-30
+
+- Bắn bóng bay, Hứng từ và Đúng hay Sai bỏ hướng dẫn nút, và ghi một phiên học như Nhại lại.
+
 ## [5.5.3] - 2026-11-30
 
 - Màn Đồng bộ hiện đúng số tính năng khi máy chủ gửi danh sách.

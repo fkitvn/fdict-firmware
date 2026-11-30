@@ -797,7 +797,7 @@ static void write_event(const char *line, const char *wid, const char *kind, boo
  * Chi goi tu luong giao dien. Ngoai phien thi khong gui s, t. */
 #define SESS_T_MAX 300000
 static char s_sid[20];
-static char s_smod[8];
+static char s_smod[16];
 static int64_t s_sess_ms;
 
 void fd_sync_session_begin(const char *mod)
@@ -815,14 +815,21 @@ void fd_sync_session_end(void)
 
 static void ev_meta(char *dst, size_t cap, const char *m, int hints);
 
-void fd_sync_event_shadow(void)
+static bool session_kind(const char *k)
 {
-    if (!s_mx || !s_evmx) return;
+    return k && (!strcmp(k, "shadow") || !strcmp(k, "balloon-pop") || !strcmp(k, "catch") || !strcmp(k, "true-false"));
+}
+
+void fd_sync_event_session(const char *kind)
+{
+    if (!s_mx || !s_evmx || !session_kind(kind)) return;
+    char k[16];
+    strlcpy(k, kind, sizeof(k));
     char meta[96];
-    ev_meta(meta, sizeof(meta), "shadow", 0);
-    char line[192];
-    snprintf(line, sizeof(line), "{\"eid\":\"e%08lx%08lx\",\"k\":\"shadow\",\"ok\":0%s,\"ts\":%lld}\n",
-             (unsigned long)esp_random(), (unsigned long)esp_random(), meta, (long long)now_epoch());
+    ev_meta(meta, sizeof(meta), k, 0);
+    char line[240];
+    snprintf(line, sizeof(line), "{\"eid\":\"e%08lx%08lx\",\"k\":\"%s\",\"ok\":0%s,\"ts\":%lld}\n",
+             (unsigned long)esp_random(), (unsigned long)esp_random(), k, meta, (long long)now_epoch());
     xSemaphoreTake(s_evmx, portMAX_DELAY);
     mkdir(SDIR, 0775);
     struct stat st;
@@ -838,7 +845,12 @@ void fd_sync_event_shadow(void)
     lock();
     if (ok) s_st.pending++;
     unlock();
-    if (!ok) ESP_LOGW(TAG, "khong ghi duoc phien nhai");
+    if (!ok) ESP_LOGW(TAG, "khong ghi duoc phien hoc");
+}
+
+void fd_sync_event_shadow(void)
+{
+    fd_sync_event_session("shadow");
 }
 
 /* Truong them cho dong su kien: ,"m":..,"s":..,"t":..,"h":.. (bo truong rong). */
