@@ -194,10 +194,10 @@ en:
   TAP_TO_SETUP_WIFI: Tap to set up Wi-Fi
   TIMER_COLOR: Clock color
   TIMER_DARK: Dark
-  TIMER_DIGITS: Digits
+  TIMER_DIGITS: Modern
   TIMER_FACE: Display
   TIMER_LIGHT: Light
-  TIMER_TEXT: Text
+  TIMER_TEXT: Classic
   TIMEOUT_WAKE_HINT: Touch the screen or press a button to wake
   TURN_OFF_DEVELOPER_MODE: Turn off developer mode?
   TURN_ON_DEVELOPER_MODE: Turn on developer mode?
