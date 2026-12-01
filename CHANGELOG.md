@@ -5,6 +5,10 @@ Build ID (màn _Thông tin_) = 10 ký tự hex đầu (chữ thường) SHA256 c
 
 <!-- Quy ước ghi chú phát hành: một hai câu ngắn, tiếng Việt có dấu, không dùng ký tự đặc biệt như ngoặc kép, gạch chéo, hai chấm, chấm phẩy, gạch nối. -->
 
+## [5.6.1] - 2026-12-01
+
+- Bấm giờ hiện đủ ba chữ số phút trên màn ngang và màn dọc. Đồng hồ cổ điển là biểu đồ tròn tự lấp đầy.
+
 ## [5.6.0] - 2026-12-01
 
 - Tên tính năng và chữ trên Bấm giờ, Nhại lại, Đúng hay Sai theo ngôn ngữ của máy.

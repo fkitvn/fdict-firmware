@@ -101,6 +101,7 @@ static lv_obj_t *s_bplay, *s_bo[FD_BERRY_OBJ_MAX], *s_bl[FD_BERRY_OBJ_MAX], *s_b
 /* dung chung g_ui_berry_cur / g_ui_berry_tmp trong ui_widgets.c (PSRAM) */
 /* 5.1.0 fd.deco (vet sang, day, nut) va hat fd.burst */
 static lv_obj_t *s_bdeco[FD_BERRY_OBJ_MAX][3];
+static lv_obj_t *s_bpie[FD_BERRY_OBJ_MAX];   /* 5.6.1 fd.pie */
 #define PART_N 32
 typedef struct { lv_obj_t *o; float x, y, vx, vy; int16_t life, ttl; } part_t;
 static part_t s_part[PART_N];
@@ -430,6 +431,7 @@ static void berry_stop(void)
     s_bfx = NULL;
     memset(s_part, 0, sizeof(s_part));
     memset(s_bdeco, 0, sizeof(s_bdeco));
+    memset(s_bpie, 0, sizeof(s_bpie));
     memset(s_bo, 0, sizeof(s_bo));
     memset(s_bl, 0, sizeof(s_bl));
     memset(s_bs, 0, sizeof(s_bs));
@@ -910,6 +912,57 @@ static void part_step(int dt)
     }
 }
 
+/* 5.6.1: cung tron lap day. 0 o 12 gio, chieu kim dong ho. Nen la ca dia, chi bao da lap de len. */
+static void berry_pie(int i, lv_obj_t *host, const fd_berry_obj_t *o)
+{
+    lv_obj_t *a = s_bpie[i];
+    if (!o->pie || !o->vis) {
+        if (a) lv_obj_set_hidden(a, true);
+        return;
+    }
+    if (!a) {
+        a = lv_arc_create(host);
+        lv_obj_set_clickable(a, false);
+        lv_obj_set_scrollable(a, false);
+        lv_obj_add_flag(a, LV_OBJ_FLAG_IGNORE_LAYOUT);
+        lv_arc_set_mode(a, LV_ARC_MODE_NORMAL);
+        lv_arc_set_rotation(a, 270);
+        lv_arc_set_bg_angles(a, 0, 360);
+        lv_obj_set_style_arc_rounded(a, false, LV_PART_MAIN);
+        lv_obj_set_style_arc_rounded(a, false, LV_PART_INDICATOR);
+        lv_obj_set_style_bg_opa(a, LV_OPA_TRANSP, LV_PART_MAIN);
+        lv_obj_set_style_bg_opa(a, LV_OPA_TRANSP, LV_PART_KNOB);
+        lv_obj_set_style_opa(a, LV_OPA_TRANSP, LV_PART_KNOB);
+        lv_obj_set_style_pad_all(a, 0, LV_PART_MAIN);
+        lv_obj_set_style_pad_all(a, 0, LV_PART_KNOB);
+        lv_obj_move_to_index(a, 0);
+        s_bpie[i] = a;
+    }
+    lv_obj_set_hidden(a, false);
+    int d = o->w < o->h ? o->w : o->h;
+    if (d < 8) d = 8;
+    lv_obj_set_pos(a, 0, 0);
+    lv_obj_set_size(a, o->w > 0 ? o->w : d, o->h > 0 ? o->h : d);
+    int band = o->pie_w > 0 ? o->pie_w : d / 2;
+    if (band > d / 2) band = d / 2;
+    if (band < 4) band = 4;
+    lv_obj_set_style_arc_width(a, band, LV_PART_MAIN);
+    lv_obj_set_style_arc_width(a, band, LV_PART_INDICATOR);
+    uint32_t track = o->bg >= 0 ? (uint32_t)o->bg : 0xE5E7EB;
+    lv_obj_set_style_arc_color(a, lv_color_hex(track), LV_PART_MAIN);
+    lv_obj_set_style_arc_color(a, lv_color_hex((uint32_t)o->bg2), LV_PART_INDICATOR);
+    lv_obj_set_style_arc_opa(a, LV_OPA_COVER, LV_PART_MAIN);
+    int span = o->pie_span;
+    if (span <= 0) {
+        lv_obj_set_style_arc_opa(a, LV_OPA_TRANSP, LV_PART_INDICATOR);
+        lv_arc_set_angles(a, 0, 0);
+    } else {
+        if (span > 360) span = 360;
+        lv_obj_set_style_arc_opa(a, LV_OPA_COVER, LV_PART_INDICATOR);
+        lv_arc_set_angles(a, 0, span);
+    }
+}
+
 static void berry_apply(int i, const fd_berry_obj_t *o)
 {
     if (!s_bplay) return;
@@ -977,7 +1030,8 @@ static void berry_apply(int i, const fd_berry_obj_t *o)
         lv_obj_set_height(b, o->h > 0 ? o->h : LV_SIZE_CONTENT);
         lv_obj_center(l);
     }
-    if (c->bg != o->bg || c->font == 0xFF) {
+    if (o->pie) lv_obj_set_style_bg_opa(b, LV_OPA_TRANSP, 0);
+    else if (c->bg != o->bg || c->font == 0xFF) {
         lv_obj_set_style_bg_opa(b, o->bg < 0 ? LV_OPA_TRANSP : LV_OPA_COVER, 0);
         if (o->bg >= 0) lv_obj_set_style_bg_color(b, lv_color_hex((uint32_t)o->bg), 0);
     }
@@ -999,6 +1053,7 @@ static void berry_apply(int i, const fd_berry_obj_t *o)
         lv_label_set_text(sl, o->sub);
         lv_obj_set_hidden(sl, !o->sub[0]);
     }
+    berry_pie(i, b, o);
     *c = *o;
 }
 
@@ -1013,10 +1068,10 @@ static void berry_tick_cb(lv_timer_t *t)
     bool p = paused();
     fd_berry_pause(p);
     fd_berry_misc_t m;
-    uint32_t d = fd_berry_sync(g_ui_berry_tmp, &m);
+    uint64_t d = fd_berry_sync(g_ui_berry_tmp, &m);
     if (!p && m.wake != 2) lv_display_trigger_activity(NULL);
     for (int i = 0; i < FD_BERRY_OBJ_MAX; i++)
-        if (d & (1u << i)) berry_apply(i, &g_ui_berry_tmp[i]);
+        if (d & (1ull << i)) berry_apply(i, &g_ui_berry_tmp[i]);
     berry_drain();
     for (int k = 0; k < m.nburst && k < FD_BERRY_BURST_Q; k++) part_burst(&m.burst[k]);
     if (!p) part_step(GM_TICK_MS);
@@ -1127,6 +1182,7 @@ static void show_berry(void)
     lv_obj_set_clickable(s_bfx, false);
     memset(s_part, 0, sizeof(s_part));
     memset(s_bdeco, 0, sizeof(s_bdeco));
+    memset(s_bpie, 0, sizeof(s_bpie));
     static const char *const SIDE[] = {"top", "right", "bottom", "left"};
     int si = side == UI_BTN_TOP ? 0 : side == UI_BTN_RIGHT ? 1 : side == UI_BTN_BOTTOM ? 2 : 3;
     fd_berry_cfg_t cfg = {

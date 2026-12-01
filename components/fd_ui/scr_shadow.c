@@ -874,9 +874,9 @@ static void btick_cb(lv_timer_t *t)
     (void)t;
     if (!s_bmode) return;
     fd_berry_misc_t m;
-    uint32_t d = fd_berry_sync(g_ui_berry_tmp, &m);
+    uint64_t d = fd_berry_sync(g_ui_berry_tmp, &m);
     for (int i = 0; i < FD_BERRY_OBJ_MAX; i++)
-        if (d & (1u << i)) bapply(i, &g_ui_berry_tmp[i]);
+        if (d & (1ull << i)) bapply(i, &g_ui_berry_tmp[i]);
     fd_berry_cmd_t c;
     while (fd_berry_cmd_take(&c)) bcmd(&c, true);
     if (m.sound >= 0) fd_audio_feedback(m.sound == 1);
