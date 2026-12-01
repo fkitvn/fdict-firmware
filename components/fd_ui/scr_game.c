@@ -129,6 +129,7 @@ LV_IMAGE_DECLARE(img_trophy);   /* 4.9.8 the ky luc */
 
 static void show_menu(void);
 static void show_plain_setup(void);
+static void go_menu_async(void *a);
 static void show_home(void);
 static void show_over(void);
 static void show_berry(void);
@@ -168,6 +169,7 @@ static void gm_key(char out[12], char kind, const char *id)
 static void set_load(void)
 {
     s_dir = 0; s_spd = 1; s_rep = 0;
+    if (s_have_pkg && s_pkg.plain) { s_spd = 0; s_rep = 15; }
     nvs_handle_t h;
     if (nvs_open("fd", NVS_READONLY, &h) != ESP_OK) return;
     char k[12];
@@ -187,7 +189,8 @@ static void set_load(void)
         if (ok) {
             s_dir = g.dir <= 1 ? g.dir : 0;
             s_spd = g.spd <= 1 ? g.spd : 0;
-        }
+            s_rep = (g.rep >= 1 && g.rep <= 180) ? g.rep : 15;
+        } else s_rep = 15;
         nvs_close(h);
         return;
     }
@@ -395,6 +398,9 @@ static void berry_cmd(const fd_berry_cmd_t *c)
         fd_sync_session_end();
         s_sess_open = false;
         break;
+    case FD_BERRY_CMD_LEAVE:
+        if (s_pkg.plain) lv_async_call(go_menu_async, NULL);
+        break;
     default:
         break;
     }
@@ -463,7 +469,8 @@ static void menu_keep_async(void *a)
     if (s_pkg.plain) show_plain_setup();
     else show_menu();
 }
-enum { OPT_DIR, OPT_SPD, OPT_REP };
+enum { OPT_DIR, OPT_SPD, OPT_REP, OPT_MINS };
+static lv_obj_t *s_min_lbl, *s_min_slider;
 
 static void opt_cb(lv_event_t *e)
 {
@@ -472,6 +479,29 @@ static void opt_cb(lv_event_t *e)
     if (grp == OPT_DIR) s_dir = (uint8_t)(v <= 2 ? v : 0);
     else if (grp == OPT_SPD) s_spd = (uint8_t)(v <= 2 ? v : 1);
     else if (grp == OPT_REP) s_rep = v ? 1 : 0;
+    else if (grp == OPT_MINS) {
+        static const uint8_t MINS[] = {5, 15, 30, 60};
+        s_rep = MINS[v < 4 ? v : 0];
+    }
+    set_save();
+    lv_async_call(menu_keep_async, NULL);
+}
+
+static int mins_sel(void)
+{
+    static const int MINS[] = {5, 15, 30, 60};
+    for (int i = 0; i < 4; i++) if (s_rep == MINS[i]) return i;
+    return -1;
+}
+
+static void mins_slider_cb(lv_event_t *e)
+{
+    int v = s_min_slider ? (int)lv_slider_get_value(s_min_slider) : (int)s_rep;
+    if (v < 1) v = 1;
+    if (v > 180) v = 180;
+    s_rep = (uint8_t)v;
+    if (s_min_lbl) lv_label_set_text_fmt(s_min_lbl, "%u %s", (unsigned)s_rep, _("TIMER_MIN"));
+    if (lv_event_get_code(e) != LV_EVENT_RELEASED) return;
     set_save();
     lv_async_call(menu_keep_async, NULL);
 }
@@ -528,7 +558,10 @@ static lv_obj_t *feat_setup_begin(const char *title)
     lv_obj_set_size(b, 32, 32);
     lv_obj_set_style_radius(b, 10, 0);
     lv_obj_set_style_shadow_width(b, 0, 0);
-    lv_obj_set_style_bg_opa(b, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_bg_color(b, lv_color_white(), 0);
+    lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(b, 1, 0);
+    lv_obj_set_style_border_color(b, lv_color_hex(C_BAD), 0);
     lv_obj_set_style_bg_color(b, lv_color_hex(C_BAD), LV_STATE_PRESSED);
     lv_obj_set_style_bg_opa(b, LV_OPA_10, LV_STATE_PRESSED);
     lv_obj_t *ic = ui_label_create(b, LV_SYMBOL_TRASH, &fd_font_noto_14, C_BAD);
@@ -549,8 +582,24 @@ static void show_plain_setup(void)
     set_load();
     lv_obj_t *sc = feat_setup_begin(cur_name());
     s_menu_sc = sc;
+    static const char *const MINS[] = {"5", "15", "30", "60"};
     static const char *const COL[] = {"TIMER_LIGHT", "TIMER_DARK"};
     static const char *const FACE[] = {"TIMER_DIGITS", "TIMER_TEXT"};
+    ui_setup_opt_row(sc, _("TIMER_TIME"), MINS, 4, mins_sel(), opt_cb, OPT_MINS, UI_OPT_WIDE);
+    lv_obj_t *mr = row(sc);
+    s_min_lbl = ui_label_create(mr, "", &fd_font_noto_14, FD_COLOR_TEXT);
+    lv_obj_set_width(s_min_lbl, 78);
+    lv_label_set_text_fmt(s_min_lbl, "%u %s", (unsigned)s_rep, _("TIMER_MIN"));
+    s_min_slider = lv_slider_create(mr);
+    lv_obj_set_flex_grow(s_min_slider, 1);
+    lv_obj_set_height(s_min_slider, 12);
+    lv_obj_set_ext_click_area(s_min_slider, 16);
+    lv_slider_set_range(s_min_slider, 1, 180);
+    lv_slider_set_value(s_min_slider, s_rep, LV_ANIM_OFF);
+    lv_obj_set_style_bg_color(s_min_slider, lv_color_hex(FD_COLOR_PRIMARY), LV_PART_INDICATOR);
+    lv_obj_set_style_bg_color(s_min_slider, lv_color_hex(FD_COLOR_PRIMARY), LV_PART_KNOB);
+    lv_obj_add_event_cb(s_min_slider, mins_slider_cb, LV_EVENT_VALUE_CHANGED, NULL);
+    lv_obj_add_event_cb(s_min_slider, mins_slider_cb, LV_EVENT_RELEASED, NULL);
     ui_setup_opt_row(sc, _("TIMER_COLOR"), COL, 2, s_dir, opt_cb, OPT_DIR, UI_OPT_WIDE);
     ui_setup_opt_row(sc, _("TIMER_FACE"), FACE, 2, s_spd, opt_cb, OPT_SPD, UI_OPT_WIDE);
     ui_setup_start(s_body, begin_cb);

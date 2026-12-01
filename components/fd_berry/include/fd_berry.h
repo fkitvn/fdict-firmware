@@ -151,7 +151,7 @@ typedef enum { FD_BERRY_EV_BUTTON = 1, FD_BERRY_EV_TAP, FD_BERRY_EV_BACK, FD_BER
 /* 5.4.0 lenh cho man hinh (task LVGL) */
 typedef enum {
     FD_BERRY_CMD_SAY_LONG = 1, FD_BERRY_CMD_SAY_STOP, FD_BERRY_CMD_SESS_BEGIN, FD_BERRY_CMD_EVENT, FD_BERRY_CMD_SESS_END,
-    FD_BERRY_CMD_REMOVE,
+    FD_BERRY_CMD_REMOVE, FD_BERRY_CMD_LEAVE,
 } fd_berry_cmd_type_t;
 typedef struct { uint8_t type; char arg[16]; } fd_berry_cmd_t;
 #define FD_BERRY_LONG_MAX 2400
