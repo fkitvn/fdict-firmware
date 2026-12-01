@@ -5,6 +5,10 @@ Build ID (màn _Thông tin_) = 10 ký tự hex đầu (chữ thường) SHA256 c
 
 <!-- Quy ước ghi chú phát hành: một hai câu ngắn, tiếng Việt có dấu, không dùng ký tự đặc biệt như ngoặc kép, gạch chéo, hai chấm, chấm phẩy, gạch nối. -->
 
+## [5.5.10] - 2026-12-01
+
+- Mọi tính năng bỏ dòng Cài đặt. Icon thùng rác nằm bên phải tiêu đề. Nút Bắt đầu nằm dưới đáy màn.
+
 ## [5.5.9] - 2026-12-01
 
 - Màn chuẩn bị Bấm giờ bỏ dòng Cài đặt. Nút Xóa thành icon thùng rác cạnh tiêu đề. Kiểu hiển thị là Hiện đại và Cổ điển.

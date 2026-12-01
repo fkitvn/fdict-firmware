@@ -492,35 +492,7 @@ static void cur_opts(bool *dir, bool *spd)
     free(sc);
 }
 
-static lv_obj_t *section(lv_obj_t *sc, const char *t)
-{
-    lv_obj_t *l = label(sc, t, &fd_font_noto_18, FD_COLOR_PRIMARY_TEXT);
-    lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_LEFT, 0);
-    lv_obj_set_style_pad_top(l, 4, 0);
-    return l;
-}
-
 static void del_cb(lv_event_t *e);
-
-static void add_delete_btn(lv_obj_t *sc)
-{
-    if (!s_have_pkg) return;
-    lv_obj_t *dr = row(sc);
-    lv_obj_set_flex_align(dr, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_bottom(dr, 6, 0);
-    lv_obj_t *db = lv_button_create(dr);
-    lv_obj_set_size(db, LV_PCT(50), 30);
-    lv_obj_set_style_radius(db, 10, 0);
-    lv_obj_set_style_shadow_width(db, 0, 0);
-    lv_obj_set_style_bg_opa(db, LV_OPA_TRANSP, 0);
-    lv_obj_set_style_bg_color(db, lv_color_hex(C_BAD), LV_STATE_PRESSED);
-    lv_obj_set_style_bg_opa(db, LV_OPA_10, LV_STATE_PRESSED);
-    lv_obj_set_style_border_width(db, 1, 0);
-    lv_obj_set_style_border_color(db, lv_color_hex(C_BAD), 0);
-    lv_obj_t *dl = ui_label_create(db, _("GAME_DEL"), &fd_font_noto_14, C_BAD);
-    lv_obj_center(dl);
-    lv_obj_add_event_cb(db, del_cb, LV_EVENT_CLICKED, NULL);
-}
 
 static void plain_bg(bool dark)
 {
@@ -529,8 +501,8 @@ static void plain_bg(bool dark)
     lv_obj_set_style_bg_color(scr, lv_color_hex(dark ? 0x111827 : 0xF4F6F8), 0);
 }
 
-/* Bam gio: tieu de + thung rac ben phai, hang lua chon, Bat dau. Khong co dong Cai dat. */
-static lv_obj_t *plain_setup_begin(const char *title)
+/* Moi feature: tieu de + thung rac ben phai. Noi dung cuon. Nut Bat dau ghim day man. */
+static lv_obj_t *feat_setup_begin(const char *title)
 {
     lv_obj_set_scrollable(s_body, false);
     lv_obj_set_flex_flow(s_body, LV_FLEX_FLOW_COLUMN);
@@ -575,15 +547,13 @@ static void show_plain_setup(void)
     select_game(s_cur);
     if (!s_have_pkg) { show_home(); return; }
     set_load();
-    lv_obj_t *sc = plain_setup_begin(cur_name());
+    lv_obj_t *sc = feat_setup_begin(cur_name());
     s_menu_sc = sc;
     static const char *const COL[] = {"TIMER_LIGHT", "TIMER_DARK"};
     static const char *const FACE[] = {"TIMER_DIGITS", "TIMER_TEXT"};
     ui_setup_opt_row(sc, _("TIMER_COLOR"), COL, 2, s_dir, opt_cb, OPT_DIR, UI_OPT_WIDE);
     ui_setup_opt_row(sc, _("TIMER_FACE"), FACE, 2, s_spd, opt_cb, OPT_SPD, UI_OPT_WIDE);
-    lv_obj_t *sr = row(sc);
-    lv_obj_set_style_pad_ver(sr, 6, 0);
-    ui_setup_start(sr, begin_cb);
+    ui_setup_start(s_body, begin_cb);
 }
 
 static void show_menu(void)
@@ -594,7 +564,7 @@ static void show_menu(void)
     select_game(s_cur);
     if (!s_have_pkg) { show_home(); return; }
     set_load();
-    lv_obj_t *sc = ui_setup_begin(s_body, cur_name());
+    lv_obj_t *sc = feat_setup_begin(cur_name());
     s_menu_sc = sc;
     bool o_dir, o_spd;
     cur_opts(&o_dir, &o_spd);
@@ -630,8 +600,6 @@ static void show_menu(void)
         }
     }
 
-    /* Cai dat ngay tren trang */
-    section(sc, _("SETTINGS"));
     const char *DIR[3];
     DIR[0] = fd_sync_target_is_fr() ? "SPELL_BUILD_FR" : "SPELL_BUILD_EN";
     DIR[1] = "SPELL_BUILD_VI";
@@ -643,11 +611,7 @@ static void show_menu(void)
     if (o_spd) ui_setup_opt_row(sc, _("GAME_SPEED"), SPD, 3, s_spd, opt_cb, OPT_SPD, 0);
     ui_setup_opt_row(sc, _("AUTO_PLAY"), RP, 2, s_rep, opt_cb, OPT_REP, UI_OPT_WIDE);
 
-    /* 4.9.7: nut Bat dau nam CUOI noi dung cuon (sau cach choi, ky luc, cai dat), khong ghim */
-    lv_obj_t *sr = row(sc);
-    lv_obj_set_style_pad_ver(sr, 6, 0);
-    ui_setup_start(sr, begin_cb);
-    add_delete_btn(sc);
+    ui_setup_start(s_body, begin_cb);
     if (s_menu_y > 0) {
         lv_obj_update_layout(sc);
         lv_obj_scroll_to_y(sc, s_menu_y, LV_ANIM_OFF);

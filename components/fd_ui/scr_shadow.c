@@ -92,27 +92,29 @@ static void del_open(void)
 
 static void del_open_cb(lv_event_t *e) { (void)e; del_open(); }
 
-static void list_del_btn(lv_obj_t *parent)
+static void list_title(void)
 {
-    lv_obj_t *dr = lv_obj_create(parent);
-    lv_obj_remove_style_all(dr);
-    lv_obj_set_width(dr, lv_pct(100));
-    lv_obj_set_height(dr, LV_SIZE_CONTENT);
-    lv_obj_set_flex_flow(dr, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(dr, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_bottom(dr, 6, 0);
-    lv_obj_t *db = lv_button_create(dr);
-    lv_obj_set_size(db, LV_PCT(50), 30);
-    lv_obj_set_style_radius(db, 10, 0);
-    lv_obj_set_style_shadow_width(db, 0, 0);
-    lv_obj_set_style_bg_opa(db, LV_OPA_TRANSP, 0);
-    lv_obj_set_style_bg_color(db, lv_color_hex(0xDC2626), LV_STATE_PRESSED);
-    lv_obj_set_style_bg_opa(db, LV_OPA_10, LV_STATE_PRESSED);
-    lv_obj_set_style_border_width(db, 1, 0);
-    lv_obj_set_style_border_color(db, lv_color_hex(0xDC2626), 0);
-    lv_obj_t *dl = ui_label_create(db, _("GAME_DEL"), &fd_font_noto_14, 0xDC2626);
-    lv_obj_center(dl);
-    lv_obj_add_event_cb(db, del_open_cb, LV_EVENT_CLICKED, NULL);
+    lv_obj_t *hr = lv_obj_create(s_body);
+    lv_obj_remove_style_all(hr);
+    lv_obj_set_width(hr, lv_pct(100));
+    lv_obj_set_height(hr, 32);
+    lv_obj_set_flex_flow(hr, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(hr, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_scrollable(hr, false);
+    lv_obj_t *t = ui_label_create(hr, _("SHADOW"), &fd_font_noto_18, FD_COLOR_PRIMARY_TEXT);
+    lv_obj_set_flex_grow(t, 1);
+    lv_label_set_long_mode(t, LV_LABEL_LONG_DOT);
+    lv_obj_set_style_text_align(t, LV_TEXT_ALIGN_LEFT, 0);
+    lv_obj_t *b = lv_button_create(hr);
+    lv_obj_set_size(b, 32, 32);
+    lv_obj_set_style_radius(b, 10, 0);
+    lv_obj_set_style_shadow_width(b, 0, 0);
+    lv_obj_set_style_bg_opa(b, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_bg_color(b, lv_color_hex(0xDC2626), LV_STATE_PRESSED);
+    lv_obj_set_style_bg_opa(b, LV_OPA_10, LV_STATE_PRESSED);
+    lv_obj_t *ic = ui_label_create(b, LV_SYMBOL_TRASH, &fd_font_noto_14, 0xDC2626);
+    lv_obj_center(ic);
+    lv_obj_add_event_cb(b, del_open_cb, LV_EVENT_CLICKED, NULL);
 }
 
 static int32_t i32abs(int32_t v) { return v < 0 ? -v : v; }
@@ -560,8 +562,7 @@ static void show_list(void)
     lv_obj_set_flex_flow(s_body, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(s_body, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_row(s_body, 6, 0);
-    lv_obj_t *title = ui_label_create(s_body, _("SHADOW"), &fd_font_noto_18, FD_COLOR_PRIMARY_TEXT);
-    lv_obj_set_width(title, lv_pct(100));
+    list_title();
     int n = fd_sync_passage_count();
     if (n <= 0) {
         lv_obj_t *box = lv_obj_create(s_body);
@@ -574,7 +575,6 @@ static void show_list(void)
         lv_obj_set_width(l, lv_pct(100));
         lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP);
         lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
-        list_del_btn(s_body);
         return;
     }
     lv_obj_t *opts = lv_obj_create(s_body);
@@ -618,7 +618,6 @@ static void show_list(void)
         lv_obj_set_width(lab, lv_pct(100));
         lv_label_set_long_mode(lab, LV_LABEL_LONG_DOT);
     }
-    list_del_btn(list);
 }
 
 /* ---------- 5.4.0 man hinh Berry ---------- */
