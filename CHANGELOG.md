@@ -5,6 +5,10 @@ Build ID (màn _Thông tin_) = 10 ký tự hex đầu (chữ thường) SHA256 c
 
 <!-- Quy ước ghi chú phát hành: một hai câu ngắn, tiếng Việt có dấu, không dùng ký tự đặc biệt như ngoặc kép, gạch chéo, hai chấm, chấm phẩy, gạch nối. -->
 
+## [5.6.0] - 2026-12-01
+
+- Tên tính năng và chữ trên Bấm giờ, Nhại lại, Đúng hay Sai theo ngôn ngữ của máy.
+
 ## [5.5.11] - 2026-12-01
 
 - Màn chuẩn bị Bấm giờ có 4 mốc thời gian và thanh kéo. Icon thùng rác có viền.

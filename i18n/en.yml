@@ -194,12 +194,15 @@ en:
   TAP_TO_SETUP_WIFI: Tap to set up Wi-Fi
   TIMER_COLOR: Clock color
   TIMER_DARK: Dark
+  TIMER_DONE: Time is up
   TIMER_DIGITS: Modern
   TIMER_FACE: Display
   TIMER_LIGHT: Light
   TIMER_MIN: min
   TIMER_TEXT: Classic
   TIMER_TIME: Time
+  TF_NO: False
+  TF_YES: True
   TIMEOUT_WAKE_HINT: Touch the screen or press a button to wake
   TURN_OFF_DEVELOPER_MODE: Turn off developer mode?
   TURN_ON_DEVELOPER_MODE: Turn on developer mode?
@@ -375,9 +378,14 @@ en:
   FEATURE_FAIL: 'Could not download. Try again.'
   FEATURE_SCRIPT_ERR: 'Module hit an error and stopped'
   FEATURE_WIFI: 'Connect to Wi-Fi to download this feature'
+  FEAT_BALLOON: Balloon pop
+  FEAT_CATCH: Word catch
+  FEAT_TIMER: Timer
+  FEAT_TRUE: True or false
   MOD_CHECKING: 'Checking version…'
   RAM_FREE: '%s / %s (%u,%u%%, %u KB free)'
-  SHADOW: Repeat
+  SHADOW: Shadowing
+  SHADOW_TAP: Tap for the next sentence
   SHADOW_AGAIN: Replay
   SHADOW_FAIL: 'Could not write a passage. Try again.'
   SHADOW_IPA: IPA

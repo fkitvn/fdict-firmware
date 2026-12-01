@@ -16,6 +16,8 @@ fd_lang_t fd_i18n_get_lang(void);
 void fd_i18n_set_lang(fd_lang_t lang);
 /* Ten ngon ngu bang chinh ngon ngu do ("Tieng Viet" / "English" / "Francais"), khong dich. */
 const char *fd_i18n_lang_name(fd_lang_t lang);
+/* Ten tinh nang theo ngon ngu may. Khong co ban dich thi dung ten trong goi. */
+const char *fd_i18n_feat(const char *id, const char *fallback);
 
 #ifdef __cplusplus
 }

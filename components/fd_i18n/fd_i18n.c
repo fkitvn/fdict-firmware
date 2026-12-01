@@ -46,3 +46,21 @@ const char *fd_i18n_lang_name(fd_lang_t lang)
 {
     return (unsigned)lang < FD_LANG_COUNT ? NAME[lang] : "?";
 }
+
+const char *fd_i18n_feat(const char *id, const char *fallback)
+{
+    const char *key = NULL;
+    if (id) {
+        if (!strcmp(id, "timer")) key = "FEAT_TIMER";
+        else if (!strcmp(id, "shadow")) key = "SHADOW";
+        else if (!strcmp(id, "catch")) key = "FEAT_CATCH";
+        else if (!strcmp(id, "balloon-pop")) key = "FEAT_BALLOON";
+        else if (!strcmp(id, "true-false")) key = "FEAT_TRUE";
+    }
+    if (key) {
+        const char *t = lv_i18n_get_text(key);
+        if (t && t[0] && strcmp(t, key)) return t;
+    }
+    if (fallback && fallback[0]) return fallback;
+    return id ? id : "";
+}
