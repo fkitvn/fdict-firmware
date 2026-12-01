@@ -107,6 +107,7 @@ static uint32_t s_calls, s_max_us;
 static uint64_t s_sum_us;
 
 typedef struct { uint8_t type; int16_t arg; } ev_t;
+static void drag_take(int *id, int *x);
 
 /* 5.4.0 tinh nang tai ve: lenh cho man hinh, doan doc dai, pref, khung chu cuon */
 #define CMD_Q 16
@@ -1003,11 +1004,12 @@ static void obs_hook(bvm *vm, int event, ...)
 }
 
 /* Goi ham toan cuc name voi argc so nguyen. false = loi (da ghi err). */
-static bool call_fn(bvm *vm, const char *name, int argc, int a0, int64_t budget_ms)
+static bool call_fn(bvm *vm, const char *name, int argc, int a0, int a1, int64_t budget_ms)
 {
     if (!be_getglobal(vm, name)) { be_pop(vm, 1); return true; }   /* khong dinh nghia: bo qua */
     if (!be_isfunction(vm, -1)) { be_pop(vm, 1); return true; }
     if (argc > 0) be_pushint(vm, a0);
+    if (argc > 1) be_pushint(vm, a1);
     int64_t c0 = esp_timer_get_time();
     s_deadline = c0 + budget_ms * 1000;
     int r = be_pcall(vm, argc);
@@ -1062,15 +1064,24 @@ static void run_game(void)
         be_pop(vm, 1);
         if (!has) { set_err("no_init", NULL); goto out; }
     }
-    if (!call_fn(vm, "init", 0, 0, FD_BERRY_INIT_MS)) goto out;
+    if (!call_fn(vm, "init", 0, 0, 0, FD_BERRY_INIT_MS)) goto out;
     int64_t last = esp_timer_get_time();
     TickType_t wake = xTaskGetTickCount();
     while (!s_stop) {
         ev_t ev;
         while (!s_stop && xQueueReceive(s_q, &ev, 0) == pdTRUE) {
-            if (s_paused) continue;
+            if (s_paused) {
+                if (ev.type == FD_BERRY_EV_DRAG) { int id, x; drag_take(&id, &x); }
+                continue;
+            }
+            if (ev.type == FD_BERRY_EV_DRAG) {
+                int id = 0, x = 0;
+                drag_take(&id, &x);
+                if (!call_fn(vm, "drag", 2, id, x, FD_BERRY_EVENT_MS)) goto out;
+                continue;
+            }
             const char *fn = ev.type == FD_BERRY_EV_BUTTON ? "button" : ev.type == FD_BERRY_EV_BACK ? "back" : "tap";
-            if (!call_fn(vm, fn, ev.type == FD_BERRY_EV_BACK ? 0 : 1, ev.arg, FD_BERRY_EVENT_MS)) goto out;
+            if (!call_fn(vm, fn, ev.type == FD_BERRY_EV_BACK ? 0 : 1, ev.arg, 0, FD_BERRY_EVENT_MS)) goto out;
         }
         /* hoat hinh toi dich -> arrive(id) */
         if (!s_paused) {
@@ -1082,14 +1093,14 @@ static void run_game(void)
             for (int i = 0; i < FD_BERRY_OBJ_MAX && arr && !s_stop; i++)
                 if (arr & (1u << i)) {
                     arr &= ~(1u << i);
-                    if (!call_fn(vm, "arrive", 1, i, FD_BERRY_EVENT_MS)) goto out;
+                    if (!call_fn(vm, "arrive", 1, i, 0, FD_BERRY_EVENT_MS)) goto out;
                 }
         }
         int64_t now = esp_timer_get_time();
         int dt = (int)((now - last) / 1000);
         last = now;
         if (dt > 100) dt = 100;
-        if (!s_paused && !s_stop && !call_fn(vm, "tick", 1, dt, FD_BERRY_FRAME_MS)) goto out;
+        if (!s_paused && !s_stop && !call_fn(vm, "tick", 1, dt, 0, FD_BERRY_FRAME_MS)) goto out;
         vTaskDelayUntil(&wake, pdMS_TO_TICKS(FD_BERRY_TICK_MS));
         if (xTaskGetTickCount() - wake > pdMS_TO_TICKS(200)) wake = xTaskGetTickCount();
     }
@@ -1179,11 +1190,42 @@ void fd_berry_stop(void)
     if (xSemaphoreTake(s_done, pdMS_TO_TICKS(500)) != pdTRUE) ESP_LOGW(TAG, "VM chua dung kip");
 }
 
+static portMUX_TYPE s_drag_mux = portMUX_INITIALIZER_UNLOCKED;
+static int16_t s_drag_id, s_drag_x;
+static bool s_drag_queued;
+
+static void drag_take(int *id, int *x)
+{
+    taskENTER_CRITICAL(&s_drag_mux);
+    *id = s_drag_id;
+    *x = s_drag_x;
+    s_drag_queued = false;
+    taskEXIT_CRITICAL(&s_drag_mux);
+}
+
 void fd_berry_event(fd_berry_ev_t type, int arg)
 {
     if (!s_running || !s_q) return;
     ev_t ev = {(uint8_t)type, (int16_t)arg};
     xQueueSend(s_q, &ev, 0);
+}
+
+void fd_berry_drag(int id, int x)
+{
+    if (!s_running || !s_q) return;
+    bool send = false;
+    taskENTER_CRITICAL(&s_drag_mux);
+    s_drag_id = (int16_t)id;
+    s_drag_x = (int16_t)x;
+    if (!s_drag_queued) { s_drag_queued = true; send = true; }
+    taskEXIT_CRITICAL(&s_drag_mux);
+    if (!send) return;
+    ev_t ev = {FD_BERRY_EV_DRAG, 0};
+    if (xQueueSend(s_q, &ev, 0) != pdTRUE) {
+        taskENTER_CRITICAL(&s_drag_mux);
+        s_drag_queued = false;
+        taskEXIT_CRITICAL(&s_drag_mux);
+    }
 }
 
 void fd_berry_pause(bool paused)

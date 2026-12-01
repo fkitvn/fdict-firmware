@@ -731,6 +731,20 @@ static void btap_cb(lv_event_t *e)
     fd_berry_event(FD_BERRY_EV_TAP, (int)(intptr_t)lv_event_get_user_data(e));
 }
 
+static void bdrag_cb(lv_event_t *e)
+{
+    if (s_view != V_BERRY || paused()) return;
+    lv_obj_t *b = lv_event_get_target(e);
+    lv_obj_t *par = lv_obj_get_parent(b);
+    lv_indev_t *in = lv_indev_active();
+    if (!par || !in) return;
+    lv_point_t p;
+    lv_area_t a;
+    lv_indev_get_point(in, &p);
+    lv_obj_get_coords(par, &a);
+    fd_berry_drag((int)(intptr_t)lv_event_get_user_data(e), (int)(p.x - a.x1));
+}
+
 static void berry_hud(const fd_berry_misc_t *m)
 {
     char t[48];
@@ -861,6 +875,9 @@ static void berry_apply(int i, const fd_berry_obj_t *o)
         lv_obj_set_flex_align(b, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
         lv_obj_set_clickable(b, true);
         lv_obj_add_event_cb(b, btap_cb, LV_EVENT_CLICKED, (void *)(intptr_t)i);
+        lv_obj_add_event_cb(b, bdrag_cb, LV_EVENT_PRESSED, (void *)(intptr_t)i);
+        lv_obj_add_event_cb(b, bdrag_cb, LV_EVENT_PRESSING, (void *)(intptr_t)i);
+        lv_obj_add_event_cb(b, bdrag_cb, LV_EVENT_RELEASED, (void *)(intptr_t)i);
         lv_obj_t *l = lv_label_create(b);
         lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
         lv_obj_set_clickable(l, false);
