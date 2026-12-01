@@ -885,6 +885,14 @@ static int f_remove(bvm *vm)
     be_return_nil(vm);
 }
 
+/* Bam gio: tro lai man chuan bi (task LVGL). */
+static int f_leave(bvm *vm)
+{
+    (void)vm;
+    cmd_push(FD_BERRY_CMD_LEAVE, NULL);
+    be_return_nil(vm);
+}
+
 bool fd_berry_cmd_take(fd_berry_cmd_t *out)
 {
     if (!s_mx || !out) return false;
@@ -973,7 +981,7 @@ static void reg_module(bvm *vm)
         {"pref_get", f_pref_get}, {"pref_set", f_pref_set}, {"session_begin", f_session_begin}, {"event", f_event},
         {"session_end", f_session_end}, {"tr", f_tr}, {"roll_box", f_roll_box}, {"roll_clear", f_roll_clear},
         {"roll_add", f_roll_add}, {"roll_run", f_roll_run}, {"roll_focus", f_roll_focus}, {"roll_mark", f_roll_mark}, {"roll_y", f_roll_y}, {"hold_back", f_hold_back},
-        {"awake", f_awake}, {"remove", f_remove},
+        {"awake", f_awake}, {"remove", f_remove}, {"leave", f_leave},
     };
     be_newmodule(vm);
     for (size_t i = 0; i < sizeof(F) / sizeof(F[0]); i++) {

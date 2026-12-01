@@ -109,7 +109,10 @@ static void list_title(void)
     lv_obj_set_size(b, 32, 32);
     lv_obj_set_style_radius(b, 10, 0);
     lv_obj_set_style_shadow_width(b, 0, 0);
-    lv_obj_set_style_bg_opa(b, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_bg_color(b, lv_color_white(), 0);
+    lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(b, 1, 0);
+    lv_obj_set_style_border_color(b, lv_color_hex(0xDC2626), 0);
     lv_obj_set_style_bg_color(b, lv_color_hex(0xDC2626), LV_STATE_PRESSED);
     lv_obj_set_style_bg_opa(b, LV_OPA_10, LV_STATE_PRESSED);
     lv_obj_t *ic = ui_label_create(b, LV_SYMBOL_TRASH, &fd_font_noto_14, 0xDC2626);

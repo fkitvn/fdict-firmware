@@ -197,7 +197,9 @@ vi:
   TIMER_DIGITS: Hiện đại
   TIMER_FACE: Kiểu hiển thị
   TIMER_LIGHT: Sáng
+  TIMER_MIN: phút
   TIMER_TEXT: Cổ điển
+  TIMER_TIME: Thời gian
   TIMEOUT_WAKE_HINT: Chạm màn hình hoặc bấm nút để bật lại
   TURN_OFF_DEVELOPER_MODE: Tắt chế độ nhà phát triển?
   TURN_ON_DEVELOPER_MODE: Bật chế độ nhà phát triển?
