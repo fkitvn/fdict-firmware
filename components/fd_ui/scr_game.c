@@ -924,7 +924,7 @@ static void berry_pie(int i, lv_obj_t *host, const fd_berry_obj_t *o)
         a = lv_arc_create(host);
         lv_obj_set_clickable(a, false);
         lv_obj_set_scrollable(a, false);
-        lv_obj_add_flag(a, LV_OBJ_FLAG_IGNORE_LAYOUT);
+        lv_obj_set_ignore_layout(a, true);
         lv_arc_set_mode(a, LV_ARC_MODE_NORMAL);
         lv_arc_set_rotation(a, 270);
         lv_arc_set_bg_angles(a, 0, 360);
