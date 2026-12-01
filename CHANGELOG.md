@@ -5,6 +5,10 @@ Build ID (màn _Thông tin_) = 10 ký tự hex đầu (chữ thường) SHA256 c
 
 <!-- Quy ước ghi chú phát hành: một hai câu ngắn, tiếng Việt có dấu, không dùng ký tự đặc biệt như ngoặc kép, gạch chéo, hai chấm, chấm phẩy, gạch nối. -->
 
+## [5.5.8] - 2026-12-01
+
+- Thanh phút của Bấm giờ kéo để chỉnh như âm lượng.
+
 ## [5.5.7] - 2026-12-01
 
 - Bấm giờ có màn cài đặt màu và kiểu hiển thị. Hết giờ thì có âm báo. Màn cài đặt có nút Xóa.
