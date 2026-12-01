@@ -529,7 +529,42 @@ static void plain_bg(bool dark)
     lv_obj_set_style_bg_color(scr, lv_color_hex(dark ? 0x111827 : 0xF4F6F8), 0);
 }
 
-/* Bam gio: cung khung cai dat voi cac module (tieu de, hang lua chon, Bat dau). */
+/* Bam gio: tieu de + thung rac ben phai, hang lua chon, Bat dau. Khong co dong Cai dat. */
+static lv_obj_t *plain_setup_begin(const char *title)
+{
+    lv_obj_set_scrollable(s_body, false);
+    lv_obj_set_flex_flow(s_body, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(s_body, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_row(s_body, 4, 0);
+    lv_obj_t *sc = lv_obj_create(s_body);
+    lv_obj_remove_style_all(sc);
+    lv_obj_set_width(sc, lv_pct(100));
+    lv_obj_set_flex_grow(sc, 1);
+    lv_obj_set_flex_flow(sc, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_row(sc, 6, 0);
+    lv_obj_set_style_pad_bottom(sc, 4, 0);
+    lv_obj_set_scroll_dir(sc, LV_DIR_VER);
+    lv_obj_set_scrollbar_mode(sc, LV_SCROLLBAR_MODE_AUTO);
+    lv_obj_t *hr = row(sc);
+    lv_obj_set_height(hr, 32);
+    lv_obj_set_flex_align(hr, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_t *t = ui_label_create(hr, title ? title : "", &fd_font_noto_18, FD_COLOR_PRIMARY_TEXT);
+    lv_obj_set_flex_grow(t, 1);
+    lv_label_set_long_mode(t, LV_LABEL_LONG_DOT);
+    lv_obj_set_style_text_align(t, LV_TEXT_ALIGN_LEFT, 0);
+    lv_obj_t *b = lv_button_create(hr);
+    lv_obj_set_size(b, 32, 32);
+    lv_obj_set_style_radius(b, 10, 0);
+    lv_obj_set_style_shadow_width(b, 0, 0);
+    lv_obj_set_style_bg_opa(b, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_bg_color(b, lv_color_hex(C_BAD), LV_STATE_PRESSED);
+    lv_obj_set_style_bg_opa(b, LV_OPA_10, LV_STATE_PRESSED);
+    lv_obj_t *ic = ui_label_create(b, LV_SYMBOL_TRASH, &fd_font_noto_14, C_BAD);
+    lv_obj_center(ic);
+    lv_obj_add_event_cb(b, del_cb, LV_EVENT_CLICKED, NULL);
+    return sc;
+}
+
 static void show_plain_setup(void)
 {
     s_view = V_MENU;
@@ -540,9 +575,8 @@ static void show_plain_setup(void)
     select_game(s_cur);
     if (!s_have_pkg) { show_home(); return; }
     set_load();
-    lv_obj_t *sc = ui_setup_begin(s_body, cur_name());
+    lv_obj_t *sc = plain_setup_begin(cur_name());
     s_menu_sc = sc;
-    section(sc, _("SETTINGS"));
     static const char *const COL[] = {"TIMER_LIGHT", "TIMER_DARK"};
     static const char *const FACE[] = {"TIMER_DIGITS", "TIMER_TEXT"};
     ui_setup_opt_row(sc, _("TIMER_COLOR"), COL, 2, s_dir, opt_cb, OPT_DIR, UI_OPT_WIDE);
@@ -550,7 +584,6 @@ static void show_plain_setup(void)
     lv_obj_t *sr = row(sc);
     lv_obj_set_style_pad_ver(sr, 6, 0);
     ui_setup_start(sr, begin_cb);
-    add_delete_btn(sc);
 }
 
 static void show_menu(void)
