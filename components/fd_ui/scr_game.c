@@ -509,7 +509,7 @@ static void mins_slider_cb(lv_event_t *e)
 static void start_async(void *a) { (void)a; if (s_body && (s_view == V_MENU || s_view == V_OVER || s_view == V_MSG || s_view == V_HOME)) start(); }
 static void begin_cb(lv_event_t *e) { (void)e; lv_async_call(start_async, NULL); }
 
-static const char *cur_name(void) { return s_pkg.name; }
+static const char *cur_name(void) { return fd_i18n_feat(s_pkg.id, s_pkg.name); }
 
 /* 4.9.5: tuy chon Chieu / Toc do hien khi tro choi dung den (Hung tu dung san, goi catch; goi Berry neu script
  * goi fd.opt("dir") / fd.opt("spd")). */
@@ -1074,6 +1074,9 @@ static bool berry_measure(const char *txt, int font, int maxw, int *w, int *h)
     return true;
 }
 
+static const char *berry_tr(const char *k) { return _(k); }
+static const fd_berry_host_t s_berry_host = {.tr = berry_tr};
+
 static void show_berry(void)
 {
     size_t len = 0;
@@ -1128,7 +1131,7 @@ static void show_berry(void)
     int si = side == UI_BTN_TOP ? 0 : side == UI_BTN_RIGHT ? 1 : side == UI_BTN_BOTTOM ? 2 : 3;
     fd_berry_cfg_t cfg = {
         .script = script, .len = len, .words = s_bwords, .nwords = s_nw, .w = W, .h = H - hud, .side = SIDE[si],
-        .measure = berry_measure,
+        .measure = berry_measure, .host = &s_berry_host,
     };
     /* fd.opt: cai dat nguoi choi + config goi (goi catch / berry) hoac mac dinh Hung tu dung san */
     fd_game_cfg_t gc = s_pkg;
@@ -1377,13 +1380,13 @@ static void grid_build(void)
         if (mine) {
             snprintf(nm, sizeof(nm), _("GAME_DL_PCT"), st.pct);
         } else if (inst) {
-            strlcpy(nm, g->name, sizeof(nm));
+            strlcpy(nm, fd_i18n_feat(g->id, g->name), sizeof(nm));
         } else if (!g->supported) {
             snprintf(nm, sizeof(nm), _("GAME_NEED_FW"), g->min_fw[0] ? g->min_fw : "?");
         } else if (gs == G_OLD) {
             strlcpy(nm, _("GAME_NEED_UPDATE"), sizeof(nm));   /* 4.9.3: ban cu = mo + Can cap nhat, cham de tai */
         } else {
-            strlcpy(nm, g->name, sizeof(nm));
+            strlcpy(nm, fd_i18n_feat(g->id, g->name), sizeof(nm));
         }
         lv_obj_t *l = tile(s_grid, tw, game_icon(g->icon), nm, !inst, i);
         if (mine) s_dl_lbl = l;
@@ -1395,7 +1398,7 @@ static void grid_build(void)
         if (listed) continue;
         const fd_game_cfg_t *c = &s_inst[k];
         char nm[64];
-        if (c->runnable) strlcpy(nm, c->name, sizeof(nm));
+        if (c->runnable) strlcpy(nm, fd_i18n_feat(c->id, c->name), sizeof(nm));
         else snprintf(nm, sizeof(nm), _("GAME_NEED_FW"), c->min_fw[0] ? c->min_fw : "?");
         tile(s_grid, tw, game_icon(c->icon), nm, !c->runnable, GT_INST - k);
     }

@@ -194,12 +194,15 @@ vi:
   TAP_TO_SETUP_WIFI: Chạm để cài Wi-Fi
   TIMER_COLOR: Màu đồng hồ
   TIMER_DARK: Tối
+  TIMER_DONE: Hết giờ
   TIMER_DIGITS: Hiện đại
   TIMER_FACE: Kiểu hiển thị
   TIMER_LIGHT: Sáng
   TIMER_MIN: phút
   TIMER_TEXT: Cổ điển
   TIMER_TIME: Thời gian
+  TF_NO: Sai
+  TF_YES: Đúng
   TIMEOUT_WAKE_HINT: Chạm màn hình hoặc bấm nút để bật lại
   TURN_OFF_DEVELOPER_MODE: Tắt chế độ nhà phát triển?
   TURN_ON_DEVELOPER_MODE: Bật chế độ nhà phát triển?
@@ -375,9 +378,14 @@ vi:
   FEATURE_FAIL: 'Không tải được. Thử lại.'
   FEATURE_SCRIPT_ERR: 'Tính năng gặp lỗi và đã dừng'
   FEATURE_WIFI: 'Kết nối Wi-Fi để tải tính năng'
+  FEAT_BALLOON: Bắn bóng bay
+  FEAT_CATCH: Hứng từ
+  FEAT_TIMER: Bấm giờ
+  FEAT_TRUE: Đúng hay Sai
   MOD_CHECKING: 'Đang kiểm tra…'
   RAM_FREE: '%s / %s (%u,%u%%, trống %u KB)'
   SHADOW: Nhại lại
+  SHADOW_TAP: Chạm để chuyển câu
   SHADOW_AGAIN: Nghe lại
   SHADOW_FAIL: 'Không soạn được đoạn. Thử lại.'
   SHADOW_IPA: IPA
