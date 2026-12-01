@@ -87,7 +87,7 @@ static SemaphoreHandle_t s_mx, s_done;
 static QueueHandle_t s_q;
 static TaskHandle_t s_task;
 static EXT_RAM_BSS_ATTR fd_berry_obj_t s_obj[FD_BERRY_OBJ_MAX];
-static uint32_t s_dirty;
+static uint64_t s_dirty;
 static fd_berry_misc_t s_misc;
 static fd_berry_cfg_t s_cfg;
 static volatile bool s_stop, s_paused, s_running;
@@ -97,7 +97,7 @@ static int64_t s_t0;
 static int64_t s_pause_acc, s_pause_at;
 typedef struct { bool on; int16_t x0, y0, x1, y1; int64_t t0; int32_t dur; } anim_t;
 static EXT_RAM_BSS_ATTR anim_t s_anim[FD_BERRY_OBJ_MAX];
-static uint32_t s_arrived;   /* bit: doi tuong vua toi dich, cho goi arrive(id) */
+static uint64_t s_arrived;   /* bit: doi tuong vua toi dich, cho goi arrive(id) */
 /* 5.1.0 hieu ung (fd.fx) va lac (fd.sway), tinh theo dong ho tro choi */
 typedef struct { uint8_t kind; int64_t t0; int32_t dur; } fx_t;
 typedef struct { int16_t amp; int32_t period; } sway_t;
@@ -187,7 +187,7 @@ static void fx_step(int i, int64_t t)
         }
     }
     o->ox = (int16_t)ox;
-    s_dirty |= 1u << i;
+    s_dirty |= 1ull << i;
 }
 
 /* Cap nhat vi tri cac doi tuong dang chay (goi khi da LOCK). */
@@ -204,13 +204,13 @@ static void anim_step(void)
             o->x = a->x1;
             o->y = a->y1;
             a->on = false;
-            s_arrived |= 1u << i;
+            s_arrived |= 1ull << i;
         } else {
             int64_t d = (int64_t)a->dur * 1000;
             o->x = (int16_t)(a->x0 + (int64_t)(a->x1 - a->x0) * el / d);
             o->y = (int16_t)(a->y0 + (int64_t)(a->y1 - a->y0) * el / d);
         }
-        s_dirty |= 1u << i;
+        s_dirty |= 1ull << i;
     }
 }
 
@@ -227,9 +227,9 @@ static void set_err(const char *a, const char *b)
 /* ---------- API fd (chay trong task VM) ---------- */
 static int arg_id(bvm *vm)
 {
-    if (be_top(vm) < 1 || !be_isint(vm, 1)) be_raise(vm, "type_error", "id phai la so 0..31");
+    if (be_top(vm) < 1 || !be_isint(vm, 1)) be_raise(vm, "type_error", "id phai la so 0..39");
     int id = (int)be_toint(vm, 1);
-    if (id < 0 || id >= FD_BERRY_OBJ_MAX) be_raise(vm, "value_error", "id phai trong 0..31");
+    if (id < 0 || id >= FD_BERRY_OBJ_MAX) be_raise(vm, "value_error", "id phai trong 0..39");
     return id;
 }
 
@@ -259,7 +259,7 @@ static fd_berry_obj_t *touch(int id)
         s_fx[id].kind = 0;
         s_sway[id].amp = 0;
     }
-    s_dirty |= 1u << id;
+    s_dirty |= 1ull << id;
     return o;
 }
 
@@ -282,13 +282,16 @@ static int f_box(bvm *vm)
     int x = argi(vm, 2, 0), y = argi(vm, 3, 0), w = argi(vm, 4, 0), h = argi(vm, 5, 0);
     LOCK();
     s_anim[id].on = false;
-    s_arrived &= ~(1u << id);
+    s_arrived &= ~(1ull << id);
     fd_berry_obj_t *o = touch(id);
     fx_reset(id);   /* 5.1.0: dat lai vi tri = bat dau lai (huy hieu ung no / mo dang chay) */
     o->x = (int16_t)clampv(x, -1000, 2000);
     o->y = (int16_t)clampv(y, -1000, 2000);
     o->w = (int16_t)clampv(w, 0, 640);
     o->h = (int16_t)clampv(h, 0, 640);
+    o->pie = 0;
+    o->pie_w = 0;
+    o->pie_span = 0;
     UNLOCK();
     be_return_nil(vm);
 }
@@ -329,7 +332,16 @@ static int f_clear(bvm *vm)
 {
     LOCK();
     for (int i = 0; i < FD_BERRY_OBJ_MAX; i++)
-        if (s_obj[i].used) { s_obj[i].vis = false; fx_reset(i); s_sway[i].amp = 0; s_obj[i].ox = 0; s_dirty |= 1u << i; }
+        if (s_obj[i].used) {
+            s_obj[i].vis = false;
+            s_obj[i].pie = 0;
+            s_obj[i].pie_w = 0;
+            s_obj[i].pie_span = 0;
+            fx_reset(i);
+            s_sway[i].amp = 0;
+            s_obj[i].ox = 0;
+            s_dirty |= 1ull << i;
+        }
     UNLOCK();
     be_return_nil(vm);
 }
@@ -461,7 +473,7 @@ static int f_move(bvm *vm)
     a->dur = ms;
     a->t0 = gclock_us();
     a->on = true;
-    s_arrived &= ~(1u << id);
+    s_arrived &= ~(1ull << id);
     UNLOCK();
     be_return_nil(vm);
 }
@@ -474,7 +486,7 @@ static int f_stop(bvm *vm)
         anim_step();
         s_anim[id].on = false;
     }
-    s_arrived &= ~(1u << id);
+    s_arrived &= ~(1ull << id);
     UNLOCK();
     be_return_nil(vm);
 }
@@ -524,6 +536,21 @@ static int f_pos(bvm *vm)
 }
 
 /* ---------- 5.1.0 do hoa ---------- */
+/* fd.pie(id, do_mo, be_day): cung tron 0..360, 0 la 12 gio, chieu kim dong ho. be_day = 0 thi day bang ban kinh. */
+static int f_pie(bvm *vm)
+{
+    int id = arg_id(vm);
+    int span = clampv(argi(vm, 2, 0), 0, 360);
+    int band = clampv(argi(vm, 3, 0), 0, 240);
+    LOCK();
+    fd_berry_obj_t *o = touch(id);
+    o->pie = 1;
+    o->pie_span = (uint16_t)span;
+    o->pie_w = (uint8_t)band;
+    UNLOCK();
+    be_return_nil(vm);
+}
+
 /* fd.grad(id, mau2[, huong]) */
 static int f_grad(bvm *vm)
 {
@@ -975,7 +1002,7 @@ static void reg_module(bvm *vm)
         {"hud", f_hud}, {"sound", f_sound}, {"say", f_say}, {"over", f_over}, {"rand", f_rand}, {"ms", f_ms},
         {"count", f_count}, {"en", f_en}, {"vi", f_vi}, {"style", f_style}, {"move", f_move}, {"stop", f_stop},
         {"measure", f_measure}, {"opt", f_opt}, {"ipa", f_ipa}, {"sub", f_sub},
-        {"grad", f_grad}, {"opa", f_opa}, {"fx", f_fx}, {"sway", f_sway}, {"deco", f_deco}, {"burst", f_burst}, {"pos", f_pos},
+        {"grad", f_grad}, {"pie", f_pie}, {"opa", f_opa}, {"fx", f_fx}, {"sway", f_sway}, {"deco", f_deco}, {"burst", f_burst}, {"pos", f_pos},
         {"align", f_align}, {"say_long", f_say_long}, {"say_stop", f_say_stop}, {"busy", f_busy},
         {"pass_count", f_pass_count}, {"pass_at", f_pass_at}, {"pass_load", f_pass_load},
         {"pref_get", f_pref_get}, {"pref_set", f_pref_set}, {"session_begin", f_session_begin}, {"event", f_event},
@@ -1095,12 +1122,12 @@ static void run_game(void)
         if (!s_paused) {
             LOCK();
             anim_step();
-            uint32_t arr = s_arrived;
+            uint64_t arr = s_arrived;
             s_arrived = 0;
             UNLOCK();
             for (int i = 0; i < FD_BERRY_OBJ_MAX && arr && !s_stop; i++)
-                if (arr & (1u << i)) {
-                    arr &= ~(1u << i);
+                if (arr & (1ull << i)) {
+                    arr &= ~(1ull << i);
                     if (!call_fn(vm, "arrive", 1, i, 0, FD_BERRY_EVENT_MS)) goto out;
                 }
         }
@@ -1256,7 +1283,7 @@ void fd_berry_perf(fd_berry_perf_t *out)
     out->peak_mem = s_mem_peak;
 }
 
-uint32_t fd_berry_sync(fd_berry_obj_t *out, fd_berry_misc_t *misc)
+uint64_t fd_berry_sync(fd_berry_obj_t *out, fd_berry_misc_t *misc)
 {
     if (!s_mx) {
         if (misc) memset(misc, 0, sizeof(*misc));
@@ -1264,9 +1291,9 @@ uint32_t fd_berry_sync(fd_berry_obj_t *out, fd_berry_misc_t *misc)
     }
     LOCK();
     if (!s_paused && s_running) anim_step();   /* vi tri muot theo tung khung man hinh */
-    uint32_t d = s_dirty;
+    uint64_t d = s_dirty;
     for (int i = 0; i < FD_BERRY_OBJ_MAX; i++)
-        if (d & (1u << i)) out[i] = s_obj[i];
+        if (d & (1ull << i)) out[i] = s_obj[i];
     s_dirty = 0;
     if (misc) *misc = s_misc;
     s_misc.hud_dirty = false;

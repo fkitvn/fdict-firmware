@@ -20,7 +20,9 @@
  *   Dong ho fd.ms() va hoat hinh dung khi tam dung (hop thoai, bang nhanh).
  *   4.9.6: fd.ipa(i) phien am IPA cua tu i (kho tu may, "" neu khong co) | fd.sub(id, chu) dong phu nho duoi chu
  *     chinh (Noto 14, du glyph IPA). Firmware khong con tro choi dung san: moi tro choi la goi Berry tai tu may chu.
- *   5.1.0 do hoa: id 0..31 (FD_BERRY_OBJ_MAX 32), ve theo thu tu id (id lon nam tren).
+ *   5.1.0 do hoa: id 0..31. 5.6.1: id 0..39 (FD_BERRY_OBJ_MAX 40), ve theo thu tu id (id lon nam tren).
+ *   5.6.1 fd.pie(id, do_mo, be_day): cung tron, 0 o 12 gio, chieu kim dong ho, do_mo 0..360.
+ *     Mau nen la cung chua lap, fd.grad dat mau da lap. Hop chu trong suot khi la pie.
  *     fd.grad(id, mau2[, huong]) nen chuyen mau tu mau nen (fd.color) sang mau2; huong 1 doc (mac dinh), 2 ngang, 0 tat
  *     fd.style(..., bo_goc 255 = tron / hinh vien thuoc) | fd.opa(id, 0..255) do dac ca doi tuong
  *     fd.fx(id, kieu, ms): 1 no (phong to + mo dan roi an), 2 mo dan roi an, 3 hien dan, 4 rung ngang, 5 nhip (phong to nhe)
@@ -54,7 +56,7 @@
 extern "C" {
 #endif
 
-#define FD_BERRY_OBJ_MAX   32   /* 5.1.0: 16 -> 32 (mat na uint32_t) */
+#define FD_BERRY_OBJ_MAX   40   /* 5.6.1: 32 -> 40 (mat na uint64_t, id 0..39) */
 #define FD_BERRY_TXT       96
 #define FD_BERRY_SUB       64
 #define FD_BERRY_MEM_CAP   (512 * 1024)
@@ -126,6 +128,10 @@ typedef struct {
     int16_t ox;                 /* lech ngang hien thi (sway, rung) */
     uint16_t scale;             /* 256 = 100 % */
     uint8_t align;              /* 5.4.0: 0 giua, 1 trai, 2 trai mot dong */
+    /* 5.6.1 fd.pie: cung tron lap day. bg = nen ca vong, bg2 = mau da lap. */
+    uint8_t pie;
+    uint8_t pie_w;
+    uint16_t pie_span;
 } fd_berry_obj_t;
 
 #define FD_BERRY_BURST_Q 4
@@ -175,7 +181,7 @@ void fd_berry_event(fd_berry_ev_t type, int arg);
 void fd_berry_drag(int id, int x);
 void fd_berry_pause(bool paused);
 /* Lay doi tuong thay doi tu lan truoc (out[FD_BERRY_OBJ_MAX], tra mat na bit) va trang thai chung (xoa co sound / say / hud). */
-uint32_t fd_berry_sync(fd_berry_obj_t *out, fd_berry_misc_t *misc);
+uint64_t fd_berry_sync(fd_berry_obj_t *out, fd_berry_misc_t *misc);
 size_t fd_berry_mem_used(void);
 /* 5.4.0 (goi tu task LVGL) */
 bool fd_berry_cmd_take(fd_berry_cmd_t *out);
