@@ -1,5 +1,6 @@
 #pragma once
 #include <stdbool.h>
+#include <stddef.h>
 #include "esp_err.h"
 
 #ifdef __cplusplus
@@ -37,6 +38,8 @@ typedef enum {
     FD_SCR_SPELL,       /* 4.5.3 Chinh ta: ghep tu tu ky tu da xao */
     FD_SCR_GAMES,       /* 4.8.0 Tro choi (Hung tu + goi tai tu may chu) */
     FD_SCR_SHADOW,      /* Nhai: doan van online, chu cuon, khong cham diem */
+    FD_SCR_ASSIST,      /* 5.7.0 Tro ly AI (goi Berry loai assistant + fd_assist) */
+    FD_SCR_ASSIST_SETUP,/* 5.7.0 Tro ly AI > thiet lap (ten, ngon ngu, che do, vai tro); ui_nav dua moi lan vao FD_SCR_ASSIST qua man nay */
     FD_SCR_COUNT,
 } fd_scr_t;
 
@@ -53,6 +56,15 @@ bool fd_ui_devmode_get(void);
 /* Thong bao ngan (vien bo tron gan day man, tu an ~1.2s, goi lai thi khoi dong lai, khong chong).
  * Goi trong task LVGL (dang giu lock). */
 void fd_ui_toast(const char *text);
+/* Thiet lap Tro ly AI (NVS fd/ai_*; scr_assistant_setup.c, man cau hinh duy nhat). Doc tu cache RAM nen goi duoc tu task khac
+ * sau khi man Tro ly da mo. Lan goi dau (chua doc NVS) phai o task LVGL. Ten: mac dinh FDict Ai;
+ * lang: vi | en | fr (vi); mode: auto | manual (auto); role: tutor | friend | quiz (tutor). */
+bool fd_assist_setup_done(void);
+void fd_assist_setup_get_name(char *out, size_t cap);
+void fd_assist_setup_get_lang(char *out, size_t cap);
+void fd_assist_setup_get_mode(char *out, size_t cap);
+void fd_assist_setup_get_role(char *out, size_t cap);
+bool fd_assist_setup_get_show_text(void);   /* NVS fd/ai_show_text: hien STT + cau tra loi duoi mat (mac dinh false) */
 
 #ifdef __cplusplus
 }

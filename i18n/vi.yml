@@ -274,6 +274,7 @@ vi:
   SYNC_SENTENCES: 'Câu ví dụ'
   SYNC_COLLECTIONS: 'Bộ từ'
   SYNC_FEATURES: 'Tính năng'
+  SYNC_PASSAGES: Đoạn văn Nhại lại
   SYNC_LAST: 'Lần đồng bộ cuối'
   SYNC_PENDING: 'Kết quả chờ gửi'
   SYNC_STATE_OK: 'Đã đồng bộ'
@@ -382,10 +383,12 @@ vi:
   FEAT_CATCH: Hứng từ
   FEAT_TIMER: Bấm giờ
   FEAT_TRUE: Đúng hay Sai
+  FEAT_AI: Trợ lý AI
   MOD_CHECKING: 'Đang kiểm tra…'
   RAM_FREE: '%s / %s (%u,%u%%, trống %u KB)'
   SHADOW: Nhại lại
   SHADOW_TAP: Chạm để chuyển câu
+  SHADOW_SOUND: Âm thanh
   SHADOW_AGAIN: Nghe lại
   SHADOW_FAIL: 'Không soạn được đoạn. Thử lại.'
   SHADOW_IPA: IPA

@@ -266,7 +266,7 @@ static int parse_list(const char *buf, size_t len, fd_feature_entry_t *tmp, int 
             cand.sha256[64] = 0;
             cand.size = jint(it, "size");
             if (cand.size < 0 || cand.size > FD_FEAT_PKG_MAX) cand.size = 0;
-            bool kind = !strcmp(cand.type, "shadow") || !strcmp(cand.type, "berry");
+            bool kind = !strcmp(cand.type, "shadow") || !strcmp(cand.type, "berry") || !strcmp(cand.type, "assistant");   /* 5.7.0 tro ly AI */
             cand.supported = kind && fw_ok(cand.min_fw);
             int dup = -1;
             for (int k = 0; k < n; k++) if (!strcmp(tmp[k].id, cand.id)) { dup = k; break; }
@@ -528,7 +528,7 @@ static void install_task(void *arg)
         const char *script = j ? jstr(j, "script") : "";
         const char *type = j ? jstr(j, "type") : "";
         bool shadow = !strcmp(type, "shadow");
-        bool berry = !strcmp(type, "berry");
+        bool berry = !strcmp(type, "berry") || !strcmp(type, "assistant");   /* 5.7.0: tro ly AI = Berry + fd.ai_* */
         size_t sl = strlen(script);
         if (!j || strcmp(jstr(j, "id"), e->id) != 0 || (e->type[0] && strcmp(type, e->type) != 0) || (!shadow && !berry))
             strlcpy(err, "format", sizeof(err));

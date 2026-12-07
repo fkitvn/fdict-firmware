@@ -995,6 +995,93 @@ int fd_berry_roll_marks(fd_berry_roll_mark_t *out, int cap)
 void fd_berry_roll_set_y(int y) { s_roll_y = y; }
 bool fd_berry_hold_back(void) { return s_running && s_hold_back; }
 
+/* ---------- 5.7.0 Tro ly AI: fd.ai_* (chi goi ham host thuan C, xem fd_berry_ai_t) ---------- */
+static const fd_berry_ai_t *ai_host(void)
+{
+    const fd_berry_host_t *h = s_cfg.host;
+    return h ? h->ai : NULL;
+}
+
+static int f_ai_connect(bvm *vm)
+{
+    const fd_berry_ai_t *a = ai_host();
+    be_pushbool(vm, a && a->connect && a->connect());
+    be_return(vm);
+}
+
+static int f_ai_disconnect(bvm *vm)
+{
+    const fd_berry_ai_t *a = ai_host();
+    if (a && a->disconnect) a->disconnect();
+    be_return_nil(vm);
+}
+
+static int f_ai_listen(bvm *vm)
+{
+    const fd_berry_ai_t *a = ai_host();
+    bool on = be_top(vm) < 1 || be_tobool(vm, 1);
+    be_pushbool(vm, a && a->listen && a->listen(on));
+    be_return(vm);
+}
+
+static int f_ai_abort(bvm *vm)
+{
+    const fd_berry_ai_t *a = ai_host();
+    if (a && a->abort) a->abort();
+    be_return_nil(vm);
+}
+
+static int f_ai_text(bvm *vm)
+{
+    const fd_berry_ai_t *a = ai_host();
+    const char *t = args(vm, 1);
+    be_pushbool(vm, a && a->text && t[0] && a->text(t));
+    be_return(vm);
+}
+
+/* 0 tat, 1 dang ket noi, 2 san sang, 3 dang nghe, 4 dang nghi, 5 dang noi, 6 loi */
+static int f_ai_state(bvm *vm)
+{
+    const fd_berry_ai_t *a = ai_host();
+    be_pushint(vm, a && a->state ? a->state() : 0);
+    be_return(vm);
+}
+
+static int f_ai_level(bvm *vm)
+{
+    const fd_berry_ai_t *a = ai_host();
+    be_pushint(vm, a && a->level ? a->level() : 0);
+    be_return(vm);
+}
+
+/* fd.ai_poll() -> [loai, chu] hoac nil. loai: 1 stt, 2 tts, 3 cam xuc, 4 loi, 5 thong bao */
+static int f_ai_poll(bvm *vm)
+{
+    const fd_berry_ai_t *a = ai_host();
+    char t[480];   /* = FD_AI_TEXT_MAX (fd_assist.h): cau dai, script tu chia dong */
+    int kind = 0;
+    if (!a || !a->poll || !a->poll(&kind, t, sizeof(t))) be_return_nil(vm);
+    be_newobject(vm, "list");
+    be_pushint(vm, kind);
+    be_data_push(vm, -2);
+    be_pop(vm, 1);
+    be_pushstring(vm, t);
+    be_data_push(vm, -2);
+    be_pop(vm, 1);
+    be_pop(vm, 1);
+    be_return(vm);
+}
+
+/* fd.ai_config("name" | "lang" | "mode" | "err" | "ui") -> chuoi hoac nil */
+static int f_ai_config(bvm *vm)
+{
+    const fd_berry_ai_t *a = ai_host();
+    char t[48];
+    if (!a || !a->config || !a->config(args(vm, 1), t, sizeof(t))) be_return_nil(vm);
+    be_pushstring(vm, t);
+    be_return(vm);
+}
+
 static void reg_module(bvm *vm)
 {
     static const struct { const char *name; bntvfunc f; } F[] = {
@@ -1009,6 +1096,9 @@ static void reg_module(bvm *vm)
         {"session_end", f_session_end}, {"tr", f_tr}, {"roll_box", f_roll_box}, {"roll_clear", f_roll_clear},
         {"roll_add", f_roll_add}, {"roll_run", f_roll_run}, {"roll_focus", f_roll_focus}, {"roll_mark", f_roll_mark}, {"roll_y", f_roll_y}, {"hold_back", f_hold_back},
         {"awake", f_awake}, {"remove", f_remove}, {"leave", f_leave},
+        {"ai_connect", f_ai_connect}, {"ai_disconnect", f_ai_disconnect}, {"ai_listen", f_ai_listen},
+        {"ai_abort", f_ai_abort}, {"ai_text", f_ai_text}, {"ai_state", f_ai_state}, {"ai_level", f_ai_level},
+        {"ai_poll", f_ai_poll}, {"ai_config", f_ai_config},
     };
     be_newmodule(vm);
     for (size_t i = 0; i < sizeof(F) / sizeof(F[0]); i++) {

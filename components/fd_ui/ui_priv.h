@@ -20,11 +20,12 @@ typedef struct {
     bool (*on_button)(const fd_evt_button_t *b);  /* true = da xu ly */
     void (*on_tick)(void);                        /* moi giay */
     bool (*on_back)(void);                        /* quay lai: true = da xu ly (vd dong panel) */
+    void (*on_swipe)(int dir);                    /* vuot ngang o giua man (khong bat dau o mep): dir -1 = sang trai; NULL = bo qua */
 } ui_screen_t;
 
 extern const ui_screen_t g_scr_home, g_scr_settings, g_scr_wifi,
     g_scr_about, g_scr_rotation, g_scr_brightness, g_scr_volume, g_scr_timeout, g_scr_deepsleep, g_scr_flashcard, g_scr_practice, g_scr_sync, g_scr_stats, g_scr_pin, g_scr_pair, g_scr_lang, g_scr_sentence, g_scr_mictest,
-    g_scr_devmode, g_scr_btntest, g_scr_pos, g_scr_cloze, g_scr_dict, g_scr_warranty, g_scr_phone_qr, g_scr_deck, g_scr_listen, g_scr_spell, g_scr_games, g_scr_shadow;
+    g_scr_devmode, g_scr_btntest, g_scr_pos, g_scr_cloze, g_scr_dict, g_scr_warranty, g_scr_phone_qr, g_scr_deck, g_scr_listen, g_scr_spell, g_scr_games, g_scr_shadow, g_scr_assistant, g_scr_assistant_setup;
 
 /* Ma thiet bi: MAC eFuse 12 hex (same stable ID used in pairing QR). */
 void ui_device_ident(char *out, size_t n);
