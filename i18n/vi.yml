@@ -383,7 +383,7 @@ vi:
   FEAT_CATCH: Hứng từ
   FEAT_TIMER: Bấm giờ
   FEAT_TRUE: Đúng hay Sai
-  FEAT_AI: Trợ lý AI
+  FEAT_AI: FDict AI
   MOD_CHECKING: 'Đang kiểm tra…'
   RAM_FREE: '%s / %s (%u,%u%%, trống %u KB)'
   SHADOW: Nhại lại

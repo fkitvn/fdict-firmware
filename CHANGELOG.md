@@ -5,6 +5,10 @@ Build ID (màn _Thông tin_) = 10 ký tự hex đầu (chữ thường) SHA256 c
 
 <!-- Quy ước ghi chú phát hành: một hai câu ngắn, tiếng Việt có dấu, không dùng ký tự đặc biệt như ngoặc kép, gạch chéo, hai chấm, chấm phẩy, gạch nối. -->
 
+## [5.7.1] - 2026-12-07
+
+- Đổi tên tính năng trợ lý thành FDict AI.
+
 ## [5.7.0] - 2026-12-07
 
 - Thêm Trợ lý AI có khuôn mặt biểu cảm. Chạm hoặc bấm nút để nói, máy trả lời bằng giọng nói.

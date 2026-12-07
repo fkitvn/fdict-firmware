@@ -310,7 +310,7 @@ static const char *role_label(int i)
 static void populate(void)
 {
     lv_obj_clean(s_body);
-    lv_obj_t *sc = ui_setup_begin(s_body, T("Thi\u1ebft l\u1eadp tr\u1ee3 l\u00fd", "Assistant setup"));
+    lv_obj_t *sc = ui_setup_begin(s_body, T3("Thi\u1ebft l\u1eadp FDict AI", "FDict AI setup", "R\u00e9glages FDict AI"));
     cycle_row(sc, T("T\u00ean", "Name"), s_name, ACT_NAME);
     cycle_row(sc, T("Ng\u00f4n ng\u1eef", "Language"), LANG_LABEL[s_lang_i], ACT_LANG);
     const char *const MODE[2] = {T("Li\u00ean t\u1ee5c", "Auto"), T("Nh\u1ea5n gi\u1eef", "Hold")};
