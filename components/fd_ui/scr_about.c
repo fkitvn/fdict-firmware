@@ -1,6 +1,6 @@
 /* Cai dat > Thong tin phien ban (khong header, nen sang). Mot cot duy nhat, cuon doc, canh giua:
  *   FDict One - 1.1.8    (Montserrat 32; khong vua chieu ngang -> Montserrat 24, van khong vua thi xuong dong)
- *   tieu de + dong Firmware = "FDict One - " FD_FW_SEMVER (x.y.z tach tu PROJECT_VER luc build, khong lap tien to)
+ *   tieu de + dong Firmware = FD_FW_NAME (gom tien to dev- khi build tren nhanh dev)
  *   bang nhan | gia tri (toan chieu rong, nhan 96px xam nhat, hang >= 24px, ke manh)
  * FD_FW_NAME / FD_FW_SEMVER sinh luc build tu PROJECT_VER (build/fd_fw_name.h, CMakeLists.txt goc). */
 #include <stdio.h>
@@ -44,10 +44,10 @@ static const int8_t ORDER[] = {-1, R_CHIP, R_DEVID, R_LCD,
                                -3, R_FLASH, R_LITTLEFS, R_RAM, R_PSRAM,
                                -4, R_IP, R_MAC, R_OTA};
 static lv_obj_t *s_val[R_COUNT];
-/* "FDict One - x.y.z": dung FD_FW_SEMVER de khong lap tien to */
+/* Hien thi day du FD_FW_NAME (vd "dev-FDict One - x.y.z" tren nhanh dev) */
 static const char *fw_display(void)
 {
-    return "FDict One - " FD_FW_SEMVER;
+    return FD_FW_NAME;
 }
 static lv_obj_t *s_ota_msg, *s_ota_spin;
 static lv_timer_t *s_ota_timer;

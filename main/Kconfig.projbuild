@@ -26,9 +26,6 @@ menu "FDict One"
             default 0
     endmenu
 
-    config FD_API_BASE_URL
-        string "Base URL API thiet bi"
-        default "https://your-server.example/api/device/v1"
 
     config FD_HEAP_LOG_PERIOD_S
         int "Chu ky log heap (giay, 0 = tat)"

@@ -37,6 +37,8 @@ TILES = [
     ("img_game_check", "Check mark button", "check_mark_button_3d.png", "Đúng hay Sai", None),
     ("img_game_joystick", "Joystick", "joystick_3d.png", "Trò chơi Berry", None),
     ("img_game_zap", "High voltage", "high_voltage_3d.png", "Siêu tốc", None),
+    # 5.7.0 icon Tro ly AI
+    ("img_game_robot", "Robot", "robot_3d.png", "Trợ lý AI", None),
 ]
 TILE_PX = 48
 

@@ -5,6 +5,14 @@ Build ID (màn _Thông tin_) = 10 ký tự hex đầu (chữ thường) SHA256 c
 
 <!-- Quy ước ghi chú phát hành: một hai câu ngắn, tiếng Việt có dấu, không dùng ký tự đặc biệt như ngoặc kép, gạch chéo, hai chấm, chấm phẩy, gạch nối. -->
 
+## [5.7.0] - 2026-12-07
+
+- Thêm Trợ lý AI có khuôn mặt biểu cảm. Chạm hoặc bấm nút để nói, máy trả lời bằng giọng nói.
+- Chạm vào mặt trợ lý để xem phản ứng. Vuốt sang trái để mở phần thiết lập.
+- Chọn tên, ngôn ngữ, chế độ trò chuyện và vai trò của trợ lý ngay trên máy.
+- Trợ lý giữ kết nối ổn định hơn khi Wi-Fi yếu và tự nối lại êm khi rớt mạng ngắn.
+- Trợ lý tự nghỉ khi lâu không dùng để tiết kiệm pin.
+
 ## [5.6.1] - 2026-12-01
 
 - Bấm giờ hiện đủ ba chữ số phút trên màn ngang và màn dọc. Đồng hồ cổ điển là biểu đồ tròn tự lấp đầy.

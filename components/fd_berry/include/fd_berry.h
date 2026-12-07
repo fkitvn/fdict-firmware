@@ -46,6 +46,13 @@
  *     fd.awake(bool): true = dang mo thi khong tat man hinh. false = het gio cho nhu binh thuong.
  *       Khong goi = giu hanh vi cu (man tinh nang dang mo thi khong tat).
  *     Lenh am thanh, phien hoc, ghi NVS xep hang, man hinh (task LVGL) thuc hien.
+ *   5.7.0 goi "assistant" (scr_assistant.c, fd_assist): tro ly AI qua xiaozhi-esp32-server. Goi khac tra ve nil / false / 0.
+ *     fd.ai_connect() -> bool (bat dong bo) | fd.ai_disconnect() | fd.ai_listen(bool) bat / tat mic (bat = cat loi dang noi)
+ *     fd.ai_abort() cat cau tra loi | fd.ai_text(chu) hoi bang chu | fd.ai_level() muc mic 0..100
+ *     fd.ai_state(): 0 tat, 1 dang ket noi, 2 san sang, 3 dang nghe, 4 dang nghi, 5 dang noi, 6 loi
+ *     fd.ai_poll() -> [loai, chu] | nil: 1 nguoi dung noi, 2 tro ly noi, 3 cam xuc, 4 ma loi, 5 thong bao
+ *     fd.ai_config(k): "name" "lang" (vi|en|fr) "mode" (manual|auto) "err" (wifi pair off cfg net server auth lost audio mem)
+ *       "ui" ngon ngu giao dien may. Chi dat co / hang doi: khong flash, NVS, LVGL trong task may ao.
  * Gioi han: bo nho 512 KB (PSRAM), moi lan goi ham script toi da FD_BERRY_FRAME_MS (init FD_BERRY_INIT_MS), qua han
  * -> loi timeout, tro choi dung lai va bao loi. Khong file, mang, os, sys. */
 #include <stdbool.h>
@@ -90,11 +97,26 @@ typedef struct {
     char ipa[FD_BERRY_LINE_IPA];
 } fd_berry_line_t;
 
+/* 5.7.0 Tro ly AI (goi "assistant"): ham thuan C an toan goi tu task may ao (stack PSRAM): chi dat co / hang doi,
+ * khong cham flash, NVS, LVGL. Man hinh chu (scr_assistant) noi vao fd_assist. NULL = goi khong co AI. */
+typedef struct {
+    bool (*connect)(void);
+    void (*disconnect)(void);
+    bool (*listen)(bool on);
+    void (*abort)(void);
+    bool (*text)(const char *s);
+    int (*state)(void);
+    int (*level)(void);
+    bool (*poll)(int *kind, char *text, size_t cap);
+    bool (*config)(const char *key, char *out, size_t cap);
+} fd_berry_ai_t;
+
 typedef struct {
     const char *(*tr)(const char *key);
     int (*pass_count)(void);
     bool (*pass_at)(int i, char *out, size_t n);
     int (*pass_load)(int i, fd_berry_line_t *out, int cap);
+    const fd_berry_ai_t *ai;    /* 5.7.0, NULL = khong co tro ly AI */
 } fd_berry_host_t;
 
 typedef struct {

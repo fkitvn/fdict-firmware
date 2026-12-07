@@ -86,9 +86,8 @@ if [[ -n "${DICT_BASE:-}" ]]; then
   {
     echo "CONFIG_FD_OTA_BASE_URL=\"$base\""
     echo "CONFIG_FD_PAIR_WEB_URL=\"$base/device-login\""
-    echo "CONFIG_FD_API_BASE_URL=\"$base/api/device/v1\""
   } > "$OVERLAY"
-  echo "Overlay URL: CONFIG_FD_OTA_BASE_URL, CONFIG_FD_PAIR_WEB_URL, CONFIG_FD_API_BASE_URL (tu DICT_BASE)"
+  echo "Overlay URL: CONFIG_FD_OTA_BASE_URL, CONFIG_FD_PAIR_WEB_URL (tu DICT_BASE)"
 elif [[ "${ALLOW_PLACEHOLDER_URL:-0}" == "1" ]]; then
   : > "$OVERLAY"
   echo "CANH BAO: khong co DICT_API_URL -> dung URL placeholder (chi de thu build, KHONG phat hanh)"

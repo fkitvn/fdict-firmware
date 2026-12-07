@@ -70,6 +70,22 @@ esp_err_t fd_audio_rec_result(void);
 /* Phat file WAV do fd_audio_rec_start ghi (xep hang nhu phat am, chuan hoa ve muc chung, theo am luong he thong). */
 esp_err_t fd_audio_play_wav(const char *path);
 
+/* 5.7.0 Luong hai chieu cho Tro ly AI: 16 kHz mono 16-bit, mot phien doc quyen trong task am thanh
+ * (Pico, chuong xep hang cho toi khi dong). Ban song cong: mic bat thi PA tat va bo phan dang phat.
+ * open/close goi tu task thuong (khong phai LVGL vi close cho toi 1 s). read/write tu task ma hoa rieng.
+ * Vong dem nam o PSRAM, cap mot lan va giu lai. write tra so mau da nhan (0 khi mic dang bat hoac chua mo). */
+esp_err_t fd_audio_duplex_open(void);
+void fd_audio_duplex_close(void);
+bool fd_audio_duplex_is_open(void);
+void fd_audio_duplex_mic(bool on);
+void fd_audio_duplex_flush(void);
+bool fd_audio_duplex_playing(void);
+int fd_audio_duplex_level(void);
+size_t fd_audio_duplex_read(int16_t *pcm, size_t max, uint32_t timeout_ms);
+/* Debug: byte dang cho trong vong mic / vong phat (khong khoa). */
+void fd_audio_duplex_fill(size_t *mic_bytes, size_t *play_bytes);
+size_t fd_audio_duplex_write(const int16_t *pcm, size_t n, uint32_t timeout_ms);
+
 
 #ifdef __cplusplus
 }

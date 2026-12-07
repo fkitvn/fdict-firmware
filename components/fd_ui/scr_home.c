@@ -63,6 +63,7 @@ LV_IMAGE_DECLARE(img_game_check);
 LV_IMAGE_DECLARE(img_game_joystick);
 LV_IMAGE_DECLARE(img_game_paw);
 LV_IMAGE_DECLARE(img_game_zap);
+LV_IMAGE_DECLARE(img_game_robot);
 LV_IMAGE_DECLARE(img_game_clock);
 LV_IMAGE_DECLARE(img_tile_spell);      /* 4.5.3 Fluent "Input latin letters" - Chinh ta */
 
@@ -129,6 +130,7 @@ static const lv_image_dsc_t *feat_icon(const char *icon)
     if (icon && !strcmp(icon, "paw")) return &img_game_paw;
     if (icon && !strcmp(icon, "zap")) return &img_game_zap;
     if (icon && !strcmp(icon, "clock")) return &img_game_clock;
+    if (icon && !strcmp(icon, "robot")) return &img_game_robot;
     return &img_tile_repeat;
 }
 
@@ -143,6 +145,7 @@ static void open_feature(const fd_feature_entry_t *e)
 {
     if (!e) return;
     if (!strcmp(e->type, "shadow")) fd_ui_show(FD_SCR_SHADOW);
+    else if (!strcmp(e->type, "assistant")) fd_ui_show(FD_SCR_ASSIST);
     else fd_ui_open_berry(e->id);
 }
 

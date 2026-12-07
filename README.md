@@ -80,7 +80,7 @@ Mỗi slot ứng dụng 3 MiB, nên file ứng dụng `.bin` phải nhỏ hơn 3
 
 Firmware có chứa địa chỉ máy chủ:
 
-- URL production (`CONFIG_FD_OTA_BASE_URL`, HTTPS, không kèm `/api`; `CONFIG_FD_PAIR_WEB_URL`; `CONFIG_FD_API_BASE_URL`) đặt trong `idf.py menuconfig` hoặc `sdkconfig` (file này nằm trong `.gitignore`, không commit). Trong Kconfig, mặc định là placeholder `https://your-server.example`. Khi build CI (push nhánh `prod`), script phủ overlay tạm từ `DICT_BASE` (`DICT_API_URL`) để gán URL production.
+- URL production (`CONFIG_FD_OTA_BASE_URL`, HTTPS, không kèm `/api`; `CONFIG_FD_PAIR_WEB_URL`) đặt trong `idf.py menuconfig` hoặc `sdkconfig` (file này nằm trong `.gitignore`, không commit). Trong Kconfig, mặc định là placeholder `https://your-server.example`. Khi build CI (push nhánh `prod`), script phủ overlay tạm từ `DICT_BASE` (`DICT_API_URL`) để gán URL production.
 - URL Lab (`CONFIG_FD_OTA_LAB_BASE_URL`, mặc định `https://fdict-dev.fkit.vn`; `CONFIG_FD_PAIR_LAB_WEB_URL`) nằm trong `components/fd_ota/Kconfig`.
 
 _Chế độ nhà phát triển_ (trong Cài đặt, mặc định tắt) có thể trỏ thiết bị tới Lab, nhưng **quy trình dev hiện tại không dùng OTA**. Trên nhánh dev, firmware chỉ build và nạp qua cáp USB (`idf.py build`, `idf.py -p <PORT> flash monitor`, hoặc `tools\flash-monitor.ps1`). Không phát bản OTA cho Lab. Xem [Quy tắc build firmware: dev và prod](#quy-tắc-build-firmware-dev-và-prod).
@@ -258,7 +258,7 @@ Workflow đọc `vars.DICT_API_URL`, nếu trống thì đọc `secrets.DICT_API
 
 Lỗi thường gặp: `DICT_API_URL rong` nghĩa là chưa đặt, hoặc đặt ở environment khác `production`.
 
-URL production **không commit** vào repo. Khi build CI, script sinh overlay tạm `build-ci/sdkconfig.ci` từ `DICT_API_URL` để đặt `CONFIG_FD_OTA_BASE_URL`, `CONFIG_FD_PAIR_WEB_URL` (`/device-login`) và `CONFIG_FD_API_BASE_URL` (`/api/device/v1`). Các cấu hình còn lại lấy từ `sdkconfig.defaults` và `sdkconfig.defaults.esp32s3`. URL Lab mặc định nằm trong `components/fd_ota/Kconfig`. Token và URL không bao giờ được in ra log.
+URL production **không commit** vào repo. Khi build CI, script sinh overlay tạm `build-ci/sdkconfig.ci` từ `DICT_API_URL` để đặt `CONFIG_FD_OTA_BASE_URL` và `CONFIG_FD_PAIR_WEB_URL` (`/device-login`). Các cấu hình còn lại lấy từ `sdkconfig.defaults` và `sdkconfig.defaults.esp32s3`. URL Lab mặc định nằm trong `components/fd_ota/Kconfig`. Token và URL không bao giờ được in ra log.
 
 ### Cắt một bản mới
 

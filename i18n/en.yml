@@ -274,6 +274,7 @@ en:
   SYNC_SENTENCES: 'Sentences'
   SYNC_COLLECTIONS: 'Collections'
   SYNC_FEATURES: 'Features'
+  SYNC_PASSAGES: Shadowing passages
   SYNC_LAST: 'Last sync'
   SYNC_PENDING: 'Unsent results'
   SYNC_STATE_OK: 'Up to date'
@@ -382,10 +383,12 @@ en:
   FEAT_CATCH: Word catch
   FEAT_TIMER: Timer
   FEAT_TRUE: True or false
+  FEAT_AI: AI assistant
   MOD_CHECKING: 'Checking version…'
   RAM_FREE: '%s / %s (%u,%u%%, %u KB free)'
   SHADOW: Shadowing
   SHADOW_TAP: Tap for the next sentence
+  SHADOW_SOUND: Sound
   SHADOW_AGAIN: Replay
   SHADOW_FAIL: 'Could not write a passage. Try again.'
   SHADOW_IPA: IPA

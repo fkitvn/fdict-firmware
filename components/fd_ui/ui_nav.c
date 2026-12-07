@@ -56,6 +56,8 @@ static const ui_screen_t *const s_screens[FD_SCR_COUNT] = {
     [FD_SCR_SPELL] = &g_scr_spell,
     [FD_SCR_GAMES] = &g_scr_games,
     [FD_SCR_SHADOW] = &g_scr_shadow,
+    [FD_SCR_ASSIST] = &g_scr_assistant,
+    [FD_SCR_ASSIST_SETUP] = &g_scr_assistant_setup,
 };
 
 static fd_scr_t s_cur = FD_SCR_COUNT;
@@ -415,6 +417,7 @@ static void hist_push_for(fd_scr_t id)
     for (int i = 0; i < s_hist_n; i++) {   /* man da co trong lich su -> cat ve do (tranh vong lap) */
         if (s_hist[i] == id) { s_hist_n = i; return; }
     }
+    if (s_cur == FD_SCR_ASSIST_SETUP) return;   /* man thiet lap Tro ly khong vao lich su: Bat dau -> Tro ly, lui -> man truoc do */
     if (s_hist_n > 0 && s_hist[s_hist_n - 1] == s_cur) return;
     if (s_hist_n == NAV_HIST_MAX) {   /* day: bo muc cu nhat */
         memmove(&s_hist[0], &s_hist[1], (NAV_HIST_MAX - 1) * sizeof(s_hist[0]));
@@ -427,6 +430,9 @@ static void show_async_cb(void *arg)
 {
     fd_scr_t id = (fd_scr_t)(intptr_t)arg;
     if (ui_pin_wake_locked() && id != FD_SCR_PIN) return;   /* khoa PIN sau khi thuc: chan moi dieu huong */
+    /* 5.7.0: moi lan mo Tro ly AI tu man khac (Home, ...) deu qua thiet lap truoc.
+     * Khong dat o show_now: Bat dau (dang o SETUP) vao Thang Tro ly; xoay / refresh dung lai man hien tai. */
+    if (id == FD_SCR_ASSIST && s_cur != FD_SCR_ASSIST_SETUP && s_cur != FD_SCR_ASSIST) id = FD_SCR_ASSIST_SETUP;
     hist_push_for(id);
     show_now(id);
 }
@@ -618,7 +624,7 @@ static void on_fd_event(void *arg, esp_event_base_t base, int32_t id, void *data
 #include "ui_swipe.h"
 #define SWIPE_PX FD_SWIPE_MIN_PX
 
-typedef enum { EDGE_NONE, EDGE_LEFT, EDGE_RIGHT, EDGE_BOTTOM, EDGE_TOP, EDGE_QUICK } edge_t;
+typedef enum { EDGE_NONE, EDGE_LEFT, EDGE_RIGHT, EDGE_BOTTOM, EDGE_TOP, EDGE_QUICK, SWIPE_MID_LEFT } edge_t;
 static edge_t s_edge;
 static lv_point_t s_edge_start;
 static bool s_edge_hit;             /* lan nha nay la cu chi mep -> chan click */
@@ -736,6 +742,11 @@ static void edge_act_async(void *arg)
         ui_quick_close(true);
         return;
     }
+    if (e == SWIPE_MID_LEFT) {   /* vuot ngang giua man: man tu xu ly (vd Tro ly AI -> thiet lap) */
+        const ui_screen_t *s = ui_nav_current();
+        if (s && s->on_swipe) s->on_swipe(-1);
+        return;
+    }
     ESP_LOGD(TAG, "Vuot mep %s", e == EDGE_BOTTOM ? "duoi -> Home" : "-> quay lai");
     if (s_cur == FD_SCR_HOME) {   /* da o Home: chi bao toast, khong hien goi y */
         fd_ui_toast(HOME_TOAST);
@@ -770,6 +781,7 @@ static void edge_on_release(lv_indev_t *indev)
         if ((z & Z_LEFT) && back_ok && dx >= SWIPE_PX) { e = EDGE_LEFT; hit = true; }
         else if ((z & Z_RIGHT) && back_ok && -dx >= SWIPE_PX) { e = EDGE_RIGHT; hit = true; }
         else if (FD_SWIPE_BACK_ANYWHERE && back_ok && adx >= SWIPE_PX) { e = dx > 0 ? EDGE_LEFT : EDGE_RIGHT; hit = true; }   /* bat ky dau */
+        else if (!(z & (Z_LEFT | Z_RIGHT)) && back_ok && -dx >= SWIPE_PX && s_cur < FD_SCR_COUNT && s_screens[s_cur]->on_swipe) { e = SWIPE_MID_LEFT; hit = true; }   /* giua man, sang trai */
     } else if (ady > adx) {
         if ((z & Z_TOP) && back_ok && dy >= SWIPE_PX) { e = EDGE_TOP; hit = true; }
         else if ((z & Z_BOTTOM) && back_ok && -dy >= SWIPE_PX) { e = EDGE_BOTTOM; hit = true; }

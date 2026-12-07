@@ -56,6 +56,7 @@ const char *fd_i18n_feat(const char *id, const char *fallback)
         else if (!strcmp(id, "catch")) key = "FEAT_CATCH";
         else if (!strcmp(id, "balloon-pop")) key = "FEAT_BALLOON";
         else if (!strcmp(id, "true-false")) key = "FEAT_TRUE";
+        else if (!strcmp(id, "assistant")) key = "FEAT_AI";
     }
     if (key) {
         const char *t = lv_i18n_get_text(key);

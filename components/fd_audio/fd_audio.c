@@ -15,6 +15,7 @@
 #include <stdlib.h>
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
+#include "freertos/stream_buffer.h"
 #include "freertos/task.h"
 #include "nvs.h"
 
@@ -31,6 +32,10 @@ static const char *TAG = "fd_audio";
 #define REQ_REC       (SIZE_MAX - 2)   /* 2.1.8: ghi am thu tu mic (I2S RX) */
 #define REQ_WAV       (SIZE_MAX - 3)   /* 2.1.8: phat file WAV ghi am (req_t.path) */
 #define REQ_LONG      (SIZE_MAX - 4)   /* doan Nhai: pcm tro toi chuoi PSRAM, task tu giai phong */
+#define REQ_STREAM    (SIZE_MAX - 5)   /* 5.7.0: luong hai chieu Tro ly AI (fd_audio_duplex_open) */
+static StreamBufferHandle_t s_st_play, s_st_mic;
+static volatile bool s_st_req, s_st_run, s_st_stop, s_st_mic_on, s_st_flush, s_st_amp;
+static volatile int s_st_lvl;
 #define WAV_HDR       44
 
 /* ===== 4.6.10: CHUAN HOA AM LUONG CHUNG (moi am ra loa di qua write_mono -> lvl_sample) =====
@@ -162,7 +167,7 @@ static int16_t lvl_sample(int16_t in)
     return (int16_t)lrintf(y);
 }
 bool fd_audio_is_playing(void) { return s_playing; }
-bool fd_audio_busy(void) { return s_playing || s_rec_on || (s_q && uxQueueMessagesWaiting(s_q) > 0); }
+bool fd_audio_busy(void) { return s_playing || s_rec_on || s_st_req || s_st_run || (s_q && uxQueueMessagesWaiting(s_q) > 0); }
 
 int fd_audio_get_volume(void)
 {
@@ -208,6 +213,12 @@ static esp_err_t codec_reset(const char *why)
     ESP_LOGI(TAG, "reset codec+PA (%s)", why);
     amp(false);
     vTaskDelay(pdMS_TO_TICKS(PA_HOLD_OFF_MS));
+    /* RX cung I2S0 (thu mic / Tro ly AI): xoa truoc khi rebound TX, tranh kenh RX treo sau wake. */
+    if (s_rx) {
+        (void)i2s_channel_disable(s_rx);   /* da tat: INVALID_STATE, bo qua */
+        i2s_del_channel(s_rx);
+        s_rx = NULL;
+    }
     static bool s_en;   /* boot: kenh chua enable -> khong goi disable (tranh log E i2s_common) */
     esp_err_t e = s_en ? i2s_channel_disable(s_tx) : ESP_OK;   /* boot: kenh chua enable -> INVALID_STATE, binh thuong */
     ESP_LOGD(TAG, "i2s disable: %s", esp_err_to_name(e));
@@ -605,9 +616,20 @@ static esp_err_t rx_open(void)
 
 static void rx_close(void)
 {
-    if (s_rx) {
-        i2s_del_channel(s_rx);
-        s_rx = NULL;
+    if (!s_rx) return;
+    (void)i2s_channel_disable(s_rx);   /* rec_capture / stream_run co the da tat: INVALID_STATE, bo qua */
+    i2s_del_channel(s_rx);
+    s_rx = NULL;
+}
+
+/* Sau khi xoa kenh RX (cung I2S0, chung BCLK/WS voi TX): rebound TX + reset ES8311, bo mute, ap lai am luong.
+ * Khong goi tu trong codec_reset (tranh de quy). Chi goi khi RX thuc su da mo. */
+static void recover_after_rx(void)
+{
+    if (!s_tx || !s_dev) return;
+    if (codec_reset("after_rx") != ESP_OK) {
+        s_hw_ok = false;
+        ESP_LOGE(TAG, "reset codec+PA (after_rx) that bai");
     }
 }
 
@@ -621,6 +643,7 @@ static void rec_run(void)
     else if ((err = rx_open()) == ESP_OK) {
         err = rec_capture(pcm, &n);
         rx_close();
+        recover_after_rx();   /* I2S TX + ES8311 sau kenh RX: loa phat lai binh thuong */
     }
     if (err == ESP_OK && n < SAMPLE_RATE / 10) err = ESP_ERR_INVALID_SIZE;   /* qua ngan (< 0.1 s) */
     if (err == ESP_OK) {
@@ -658,6 +681,200 @@ static void play_wav(const char *path)
     fclose(f);
 }
 
+
+/* ===== 5.7.0 LUONG HAI CHIEU (Tro ly AI) =====
+ * Mot phien doc quyen trong task am thanh: yeu cau khac (Pico, chuong) cho trong hang doi toi khi dong.
+ * Ban song cong (half duplex): mic bat -> PA tat, bo phan dang phat, doc I2S RX 20 ms/lan vao vong mic.
+ * Mic tat -> lay mau tu vong phat (PSRAM), dem truoc ~120 ms sau khi im, chuan hoa AGC chung roi ra loa.
+ * Hai vong la StreamBuffer PSRAM (mot ben ghi, mot ben doc, khong khoa), cap mot lan va giu lai (khong ro ri khi
+ * mo dong nhieu lan, khong co con tro treo khi task khac con dang doc ghi). */
+#define ST_FRAME        320                          /* 20 ms */
+#define ST_PLAY_BYTES   (SAMPLE_RATE * 2 * 4)        /* 4 s phat */
+#define ST_MIC_BYTES    (SAMPLE_RATE * 2 * 2)        /* 2 s mic */
+#define ST_PREBUF       (SAMPLE_RATE * 2 * 120 / 1000)
+#define ST_PREBUF_MS    300
+#define ST_IDLE_OFF_MS  400                          /* het du lieu 400 ms thi tat PA */
+#define ST_MIC_GAIN     4                            /* +12 dB so mic tho (ASR may chu can muc tieng ro) */
+
+static bool stream_bufs(void)
+{
+    if (!s_st_play) s_st_play = xStreamBufferCreateWithCaps(ST_PLAY_BYTES, 2, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (!s_st_mic) s_st_mic = xStreamBufferCreateWithCaps(ST_MIC_BYTES, 2, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    return s_st_play && s_st_mic;
+}
+
+static void stream_drop(StreamBufferHandle_t b)
+{
+    uint8_t tmp[256];
+    while (b && xStreamBufferReceive(b, tmp, sizeof(tmp), 0) > 0) {}
+}
+
+static void stream_amp(bool on)
+{
+    if (on == s_st_amp) return;
+    if (on) {
+        int v = fd_audio_get_volume();
+        if (v != s_vol_applied) {
+            int got = -1;
+            if (fd_es8311_voice_volume_set(s_es, v, &got) == ESP_OK) s_vol_applied = v;
+        }
+        amp(true);
+        vTaskDelay(pdMS_TO_TICKS(PA_STARTUP_MS));
+    } else {
+        static const int16_t z[CHUNK] = {0};
+        for (int i = 0; i < DRAIN_CHUNKS; i++) write_mono(z, CHUNK);
+        vTaskDelay(pdMS_TO_TICKS(PA_TAIL_MS));
+        amp(false);
+    }
+    s_st_amp = on;
+    s_playing = on;
+}
+
+static void stream_run(void)
+{
+    bool rx_on = false;
+    unsigned play_id = s_play_id;
+    int64_t last_data = 0, wait_from = 0;
+    int skip = 0;
+    uint32_t mic_fr = 0, mic_err = 0, mic_drop = 0, en_err = 0;   /* debug: dem trong 1 lan bat mic */
+    int mic_pk = 0;
+    int64_t mic_t0 = 0;
+    int16_t *st = heap_caps_malloc(ST_FRAME * 4, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+    int16_t *mono = heap_caps_malloc(ST_FRAME * 2, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+    /* Lazy RX: chi mo I2S RX khi bat mic. Ket noi WS that bai (chua nghe) khong dung I2S0 full-duplex. */
+    if (!(st && mono && stream_bufs())) {
+        ESP_LOGE(TAG, "stream: khong mo duoc (%s) st=%d mono=%d", esp_err_to_name(ESP_ERR_NO_MEM), st != NULL, mono != NULL);
+        goto out;
+    }
+    stream_drop(s_st_play);
+    stream_drop(s_st_mic);
+    s_quiet = true;
+    lvl_agc(LVL_GAIN_MAX);
+    s_st_run = true;
+    ESP_LOGI(TAG, "stream: mo");
+    while (!s_st_stop && s_hw_ok) {
+        if (play_id != s_play_id) {   /* say_stop trong phien = bo phan dang phat */
+            play_id = s_play_id;
+            s_st_flush = true;
+            s_st_amp = false;
+        }
+        if (s_st_flush) {
+            s_st_flush = false;
+            stream_drop(s_st_play);
+            if (s_st_amp) { amp(false); s_st_amp = false; s_playing = false; }
+            wait_from = 0;
+        }
+        if (s_st_mic_on) {
+            if (!rx_on) {
+                if (s_st_amp) stream_amp(false);
+                stream_drop(s_st_play);
+                if (!s_rx) {
+                    esp_err_t oe = rx_open();
+                    if (oe != ESP_OK) {
+                        if ((en_err++ % 20) == 0) ESP_LOGE(TAG, "mic on: rx_open %s (x%u)", esp_err_to_name(oe), (unsigned)en_err);
+                        vTaskDelay(pdMS_TO_TICKS(50));
+                        continue;
+                    }
+                }
+                esp_err_t ce = fd_es8311_microphone_config(s_es, false);
+                esp_err_t ge = fd_es8311_microphone_gain_set(s_es, ES8311_MIC_GAIN_30DB);
+                esp_err_t ie = i2s_channel_enable(s_rx);
+                if (ie != ESP_OK) {
+                    if ((en_err++ % 20) == 0) ESP_LOGE(TAG, "mic on: i2s enable %s (x%u) cfg=%s gain=%s", esp_err_to_name(ie), (unsigned)en_err,
+                                                       esp_err_to_name(ce), esp_err_to_name(ge));
+                    vTaskDelay(pdMS_TO_TICKS(50));
+                    continue;
+                }
+                rx_on = true;
+                skip = SAMPLE_RATE / 10;   /* bo ~100 ms dau (tieng bup khi bat ADC) */
+                stream_drop(s_st_mic);
+                mic_fr = mic_err = mic_drop = 0;
+                mic_pk = 0;
+                mic_t0 = esp_timer_get_time() / 1000;
+                ESP_LOGI(TAG, "mic on t=%lld: %d Hz stereo16 frame=%d, ES8311 analog PGA 30dB + x%d, cfg=%s gain=%s i2s=%s", (long long)mic_t0,
+                         SAMPLE_RATE, ST_FRAME, ST_MIC_GAIN, esp_err_to_name(ce), esp_err_to_name(ge), esp_err_to_name(ie));
+            }
+            size_t r = 0;
+            esp_err_t re = i2s_channel_read(s_rx, st, ST_FRAME * 4, &r, 100);
+            if (re != ESP_OK || r < 4) {
+                if (re != ESP_OK && (mic_err++ % 50) == 0)   /* lap lai: chi dong dau + moi 50 loi */
+                    ESP_LOGW(TAG, "mic read %s r=%u (x%u, %u frames ok)", esp_err_to_name(re), (unsigned)r, (unsigned)mic_err, (unsigned)mic_fr);
+                continue;
+            }
+            size_t k = r / 4;
+            int32_t el = 0, er = 0;
+            for (size_t i = 0; i < k; i++) { el += abs(st[2 * i]); er += abs(st[2 * i + 1]); }
+            int off = er > el ? 1 : 0, peak = 0;
+            size_t m = 0;
+            for (size_t i = 0; i < k; i++) {
+                if (skip) { skip--; continue; }
+                int32_t v = (int32_t)st[2 * i + off] * ST_MIC_GAIN;
+                v = v > 32767 ? 32767 : v < -32768 ? -32768 : v;
+                int a = abs(v);
+                if (a > peak) peak = a;
+                mono[m++] = (int16_t)v;
+            }
+            s_st_lvl = lvl_of(peak);
+            if (m) {
+                size_t sent = xStreamBufferSend(s_st_mic, mono, m * 2, 0);   /* day: bo khung (ben doc cham) */
+                if (sent < m * 2 && (mic_drop++ % 50) == 0)
+                    ESP_LOGW(TAG, "mic ring full: drop %u/%u B (x%u)", (unsigned)(m * 2 - sent), (unsigned)(m * 2), (unsigned)mic_drop);
+            }
+            if (peak > mic_pk) mic_pk = peak;
+            if (++mic_fr == 1) ESP_LOGI(TAG, "mic 1st frame: %u smp, sumL=%ld sumR=%ld -> ch%d, peak=%d", (unsigned)k, (long)el, (long)er, off, peak);
+            continue;
+        }
+        if (rx_on) {
+            esp_err_t de = i2s_channel_disable(s_rx);
+            rx_on = false;
+            s_st_lvl = 0;
+            ESP_LOGI(TAG, "mic off t=%lld: %u frames, peak=%d, rd_err=%u, drop=%u, %d ms, i2s=%s", (long long)(esp_timer_get_time() / 1000),
+                     (unsigned)mic_fr, mic_pk, (unsigned)mic_err, (unsigned)mic_drop,
+                     (int)(esp_timer_get_time() / 1000 - mic_t0), esp_err_to_name(de));
+        }
+        int64_t now = esp_timer_get_time() / 1000;
+        size_t avail = xStreamBufferBytesAvailable(s_st_play);
+        if (!s_st_amp) {
+            if (avail == 0) { wait_from = 0; vTaskDelay(pdMS_TO_TICKS(10)); continue; }
+            if (avail < ST_PREBUF) {   /* dem truoc: tranh vap tieng dau cau khi mang chap chon */
+                if (!wait_from) wait_from = now;
+                if (now - wait_from < ST_PREBUF_MS) { vTaskDelay(pdMS_TO_TICKS(10)); continue; }
+            }
+            wait_from = 0;
+            if (fd_audio_get_volume() == 0) { stream_drop(s_st_play); continue; }   /* tat tieng: bo, PA tat */
+            stream_amp(true);
+            last_data = now;
+        }
+        size_t got = xStreamBufferReceive(s_st_play, mono, ST_FRAME * 2, pdMS_TO_TICKS(20));
+        if (got >= 2) {
+            write_mono(mono, got / 2);
+            last_data = esp_timer_get_time() / 1000;
+        } else if (now - last_data > ST_IDLE_OFF_MS) {
+            stream_amp(false);
+        }
+    }
+out:
+    if (rx_on && s_rx) {
+        esp_err_t de = i2s_channel_disable(s_rx);
+        ESP_LOGI(TAG, "mic off (close): %u frames, peak=%d, i2s=%s", (unsigned)mic_fr, mic_pk, esp_err_to_name(de));
+    }
+    if (s_st_amp) stream_amp(false);   /* xa DMA truoc khi reset codec */
+    amp(false);
+    s_st_amp = false;
+    s_playing = false;
+    s_quiet = false;
+    s_st_lvl = 0;
+    stream_drop(s_st_play);
+    free(st);
+    free(mono);
+    bool used_rx = s_rx != NULL;
+    rx_close();
+    if (used_rx) recover_after_rx();
+    ESP_LOGI(TAG, "stream: dong");
+    s_st_run = false;
+    s_st_req = false;
+}
+
 static void audio_task(void *arg)
 {
     (void)arg;
@@ -675,6 +892,11 @@ static void audio_task(void *arg)
             continue;
         }
         if (!r.pcm && r.count == REQ_REC) { rec_run(); continue; }
+        if (!r.pcm && r.count == REQ_STREAM) {
+            if (!s_st_stop && s_hw_ok && s_es) stream_run();
+            s_st_req = false;
+            continue;
+        }
         if (r.count == REQ_LONG) ESP_LOGD(TAG, "dequeue: doan dai");
         else ESP_LOGD(TAG, "dequeue: %s %u B", r.text[0] ? r.text : (r.pcm ? "pcm" : "chime"), (unsigned)(r.count * 2));
         if (!s_hw_ok) { free_long(&r); ESP_LOGD(TAG, "skip: hw not ok"); continue; }
@@ -760,6 +982,8 @@ void fd_audio_power_off(void)
     s_say_stop = true;
     s_play_id++;
     s_rec_stop = true;
+    s_st_stop = true;
+    s_st_mic_on = false;
     if (s_hw_ok && s_es) {   /* codec im lang (I2C toi ES8311 duy nhat) */
         esp_err_t e = fd_es8311_voice_mute(s_es, true);
         ESP_LOGD(TAG, "es8311 mute: %s", esp_err_to_name(e));
@@ -870,6 +1094,66 @@ esp_err_t fd_audio_play_wav(const char *path)
     strlcpy(r.path, path, sizeof(r.path));
     if (xQueueSend(s_q, &r, 0) != pdTRUE) return ESP_ERR_TIMEOUT;
     return ESP_OK;
+}
+
+
+/* ===== 5.7.0 API luong hai chieu ===== */
+esp_err_t fd_audio_duplex_open(void)
+{
+    ESP_RETURN_ON_ERROR(start_task(), TAG, "start");
+    if (s_st_req || s_st_run) return ESP_ERR_INVALID_STATE;
+    if (!stream_bufs()) return ESP_ERR_NO_MEM;
+    fd_audio_say_stop();
+    s_st_stop = false;
+    s_st_mic_on = false;
+    s_st_flush = false;
+    s_st_req = true;
+    req_t r = {.pcm = NULL, .count = REQ_STREAM};
+    if (xQueueSend(s_q, &r, pdMS_TO_TICKS(100)) != pdTRUE) {
+        s_st_req = false;
+        return ESP_ERR_TIMEOUT;
+    }
+    return ESP_OK;
+}
+
+void fd_audio_duplex_close(void)
+{
+    s_st_mic_on = false;
+    s_st_stop = true;
+    for (int i = 0; i < 100 && (s_st_run || s_st_req); i++) vTaskDelay(pdMS_TO_TICKS(10));
+    if (s_st_run) ESP_LOGW(TAG, "stream: dong cham");
+}
+
+bool fd_audio_duplex_is_open(void) { return s_st_run; }
+void fd_audio_duplex_mic(bool on) { s_st_mic_on = on; if (on) s_st_flush = true; }
+void fd_audio_duplex_flush(void) { s_st_flush = true; }
+bool fd_audio_duplex_playing(void) { return s_st_amp || (s_st_play && xStreamBufferBytesAvailable(s_st_play) > 0); }
+int fd_audio_duplex_level(void) { return s_st_lvl; }
+
+void fd_audio_duplex_fill(size_t *mic_bytes, size_t *play_bytes)
+{
+    if (mic_bytes) *mic_bytes = s_st_mic ? xStreamBufferBytesAvailable(s_st_mic) : 0;
+    if (play_bytes) *play_bytes = s_st_play ? xStreamBufferBytesAvailable(s_st_play) : 0;
+}
+
+size_t fd_audio_duplex_read(int16_t *pcm, size_t max, uint32_t timeout_ms)
+{
+    if (!pcm || !max || !s_st_mic) return 0;
+    size_t want = max * 2, got = 0;
+    TickType_t t0 = xTaskGetTickCount(), lim = pdMS_TO_TICKS(timeout_ms);
+    while (got < want) {
+        TickType_t el = xTaskGetTickCount() - t0;
+        if (el >= lim) break;
+        got += xStreamBufferReceive(s_st_mic, (uint8_t *)pcm + got, want - got, lim - el);
+        if (!s_st_run || !s_st_mic_on) break;
+    }
+    return got / 2;
+}
+
+size_t fd_audio_duplex_write(const int16_t *pcm, size_t n, uint32_t timeout_ms)
+{
+    if (!pcm || !n || !s_st_play || !s_st_run || s_st_mic_on) return 0;
+    return xStreamBufferSend(s_st_play, pcm, n * 2, pdMS_TO_TICKS(timeout_ms)) / 2;
 }
 
 void fd_audio_set_miss_cb(void (*cb)(const char *text)) { s_miss_cb = cb; }
