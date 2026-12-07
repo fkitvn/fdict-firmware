@@ -109,6 +109,7 @@ typedef struct {
     int (*level)(void);
     bool (*poll)(int *kind, char *text, size_t cap);
     bool (*config)(const char *key, char *out, size_t cap);
+    bool (*config_set)(const char *key, const char *val);   /* 5.7.2, co the NULL */
 } fd_berry_ai_t;
 
 typedef struct {
@@ -172,9 +173,11 @@ typedef struct {
     char err[96];
     uint8_t nburst;             /* 5.1.0 fd.burst cho tu lan sync truoc */
     fd_berry_burst_t burst[FD_BERRY_BURST_Q];
+    bool bg_dirty;              /* 5.7.2 fd.bg */
+    int32_t bg_color;
 } fd_berry_misc_t;
 
-typedef enum { FD_BERRY_EV_BUTTON = 1, FD_BERRY_EV_TAP, FD_BERRY_EV_BACK, FD_BERRY_EV_DRAG } fd_berry_ev_t;
+typedef enum { FD_BERRY_EV_BUTTON = 1, FD_BERRY_EV_TAP, FD_BERRY_EV_BACK, FD_BERRY_EV_DRAG, FD_BERRY_EV_HOLD, FD_BERRY_EV_SWIPE, FD_BERRY_EV_PAN } fd_berry_ev_t;
 
 /* 5.4.0 lenh cho man hinh (task LVGL) */
 typedef enum {
@@ -201,6 +204,8 @@ void fd_berry_stop(void);
 void fd_berry_event(fd_berry_ev_t type, int arg);
 /* Keo tren mot hop: goi drag(id, x), x theo khung Berry. Cac buoc ke lien tiep duoc gop. */
 void fd_berry_drag(int id, int x);
+/* 5.7.2: vuot doc/ngang tren vung choi -> pan(x, y); cac buoc ke lien tiep duoc gop. */
+void fd_berry_pan(int x, int y);
 void fd_berry_pause(bool paused);
 /* Lay doi tuong thay doi tu lan truoc (out[FD_BERRY_OBJ_MAX], tra mat na bit) va trang thai chung (xoa co sound / say / hud). */
 uint64_t fd_berry_sync(fd_berry_obj_t *out, fd_berry_misc_t *misc);

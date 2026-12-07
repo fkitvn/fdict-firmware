@@ -108,6 +108,7 @@ static uint64_t s_sum_us;
 
 typedef struct { uint8_t type; int16_t arg; } ev_t;
 static void drag_take(int *id, int *x);
+static void pan_take(int *x, int *y);
 
 /* 5.4.0 tinh nang tai ve: lenh cho man hinh, doan doc dai, pref, khung chu cuon */
 #define CMD_Q 16
@@ -1072,14 +1073,29 @@ static int f_ai_poll(bvm *vm)
     be_return(vm);
 }
 
-/* fd.ai_config("name" | "lang" | "mode" | "err" | "ui") -> chuoi hoac nil */
+/* fd.ai_config("name" | "lang" | "mode" | "err" | "ui" | "role" | "show_text" | "setup_done") -> chuoi hoac nil
+ * fd.ai_config(khoa, gia_tri) -> bool (ghi cache, khong cham NVS tu VM) */
 static int f_ai_config(bvm *vm)
 {
     const fd_berry_ai_t *a = ai_host();
+    if (be_top(vm) >= 2) {
+        be_pushbool(vm, a && a->config_set && a->config_set(args(vm, 1), args(vm, 2)));
+        be_return(vm);
+    }
     char t[48];
     if (!a || !a->config || !a->config(args(vm, 1), t, sizeof(t))) be_return_nil(vm);
     be_pushstring(vm, t);
     be_return(vm);
+}
+
+/* fd.bg(mau) — nen vung choi, task LVGL ap dung luc sync */
+static int f_bg(bvm *vm)
+{
+    LOCK();
+    s_misc.bg_color = (int32_t)be_toint(vm, 1);
+    s_misc.bg_dirty = true;
+    UNLOCK();
+    be_return_nil(vm);
 }
 
 static void reg_module(bvm *vm)
@@ -1098,7 +1114,7 @@ static void reg_module(bvm *vm)
         {"awake", f_awake}, {"remove", f_remove}, {"leave", f_leave},
         {"ai_connect", f_ai_connect}, {"ai_disconnect", f_ai_disconnect}, {"ai_listen", f_ai_listen},
         {"ai_abort", f_ai_abort}, {"ai_text", f_ai_text}, {"ai_state", f_ai_state}, {"ai_level", f_ai_level},
-        {"ai_poll", f_ai_poll}, {"ai_config", f_ai_config},
+        {"ai_poll", f_ai_poll}, {"ai_config", f_ai_config}, {"bg", f_bg},
     };
     be_newmodule(vm);
     for (size_t i = 0; i < sizeof(F) / sizeof(F[0]); i++) {
@@ -1197,6 +1213,7 @@ static void run_game(void)
         while (!s_stop && xQueueReceive(s_q, &ev, 0) == pdTRUE) {
             if (s_paused) {
                 if (ev.type == FD_BERRY_EV_DRAG) { int id, x; drag_take(&id, &x); }
+                else if (ev.type == FD_BERRY_EV_PAN) { int x, y; pan_take(&x, &y); }
                 continue;
             }
             if (ev.type == FD_BERRY_EV_DRAG) {
@@ -1205,7 +1222,13 @@ static void run_game(void)
                 if (!call_fn(vm, "drag", 2, id, x, FD_BERRY_EVENT_MS)) goto out;
                 continue;
             }
-            const char *fn = ev.type == FD_BERRY_EV_BUTTON ? "button" : ev.type == FD_BERRY_EV_BACK ? "back" : "tap";
+            if (ev.type == FD_BERRY_EV_PAN) {
+                int x = 0, y = 0;
+                pan_take(&x, &y);
+                if (!call_fn(vm, "pan", 2, x, y, FD_BERRY_EVENT_MS)) goto out;
+                continue;
+            }
+            const char *fn = ev.type == FD_BERRY_EV_BUTTON ? "button" : ev.type == FD_BERRY_EV_BACK ? "back" : ev.type == FD_BERRY_EV_HOLD ? "hold" : ev.type == FD_BERRY_EV_SWIPE ? "swipe" : "tap";
             if (!call_fn(vm, fn, ev.type == FD_BERRY_EV_BACK ? 0 : 1, ev.arg, 0, FD_BERRY_EVENT_MS)) goto out;
         }
         /* hoat hinh toi dich -> arrive(id) */
@@ -1318,6 +1341,8 @@ void fd_berry_stop(void)
 static portMUX_TYPE s_drag_mux = portMUX_INITIALIZER_UNLOCKED;
 static int16_t s_drag_id, s_drag_x;
 static bool s_drag_queued;
+static int16_t s_pan_x, s_pan_y;
+static bool s_pan_queued;
 
 static void drag_take(int *id, int *x)
 {
@@ -1325,6 +1350,15 @@ static void drag_take(int *id, int *x)
     *id = s_drag_id;
     *x = s_drag_x;
     s_drag_queued = false;
+    taskEXIT_CRITICAL(&s_drag_mux);
+}
+
+static void pan_take(int *x, int *y)
+{
+    taskENTER_CRITICAL(&s_drag_mux);
+    *x = s_pan_x;
+    *y = s_pan_y;
+    s_pan_queued = false;
     taskEXIT_CRITICAL(&s_drag_mux);
 }
 
@@ -1349,6 +1383,24 @@ void fd_berry_drag(int id, int x)
     if (xQueueSend(s_q, &ev, 0) != pdTRUE) {
         taskENTER_CRITICAL(&s_drag_mux);
         s_drag_queued = false;
+        taskEXIT_CRITICAL(&s_drag_mux);
+    }
+}
+
+void fd_berry_pan(int x, int y)
+{
+    if (!s_running || !s_q) return;
+    bool send = false;
+    taskENTER_CRITICAL(&s_drag_mux);
+    s_pan_x = (int16_t)x;
+    s_pan_y = (int16_t)y;
+    if (!s_pan_queued) { s_pan_queued = true; send = true; }
+    taskEXIT_CRITICAL(&s_drag_mux);
+    if (!send) return;
+    ev_t ev = {FD_BERRY_EV_PAN, 0};
+    if (xQueueSend(s_q, &ev, 0) != pdTRUE) {
+        taskENTER_CRITICAL(&s_drag_mux);
+        s_pan_queued = false;
         taskEXIT_CRITICAL(&s_drag_mux);
     }
 }
@@ -1387,6 +1439,7 @@ uint64_t fd_berry_sync(fd_berry_obj_t *out, fd_berry_misc_t *misc)
     s_dirty = 0;
     if (misc) *misc = s_misc;
     s_misc.hud_dirty = false;
+    s_misc.bg_dirty = false;
     s_misc.sound = -1;
     s_misc.say[0] = 0;
     s_misc.nburst = 0;

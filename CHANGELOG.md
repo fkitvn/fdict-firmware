@@ -5,6 +5,10 @@ Build ID (màn _Thông tin_) = 10 ký tự hex đầu (chữ thường) SHA256 c
 
 <!-- Quy ước ghi chú phát hành: một hai câu ngắn, tiếng Việt có dấu, không dùng ký tự đặc biệt như ngoặc kép, gạch chéo, hai chấm, chấm phẩy, gạch nối. -->
 
+## [5.7.2] - 2026-12-07
+
+- FDict AI chạy bằng gói tính năng và cập nhật không cần firmware mới.
+
 ## [5.7.1] - 2026-12-07
 
 - Đổi tên tính năng trợ lý thành FDict AI.

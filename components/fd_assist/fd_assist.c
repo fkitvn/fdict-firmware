@@ -478,43 +478,129 @@ static void utf8_trunc(char *s, int maxc)
     }
 }
 
-/* Doc ten / ngon ngu / che do / vai tro; khoa chua co hoac gia tri la -> mac dinh an toan. Goi tu task ctl truoc khi ket noi. */
-static void load_prefs(cfg_t *c)
+/* Cache thiet lap: VM chi doc/ghi RAM. load/flush cham NVS tu LVGL hoac ctl. */
+static const char *const PREF_LANGS[] = {"vi", "en", "fr"};
+static const char *const PREF_MODES[] = {"auto", "manual"};
+static const char *const PREF_ROLES[] = {"tutor", "friend", "quiz"};
+
+static struct {
+    bool ready, dirty;
+    uint8_t show_text, setup_done;
+    char name[32];
+    char lang[8];
+    char mode[8];
+    char role[8];
+} s_prefs;
+
+static void prefs_defaults(void)
 {
-    static const char *const LANGS[] = {"vi", "en", "fr"};
-    static const char *const MODES[] = {"auto", "manual"};
-    static const char *const ROLES[] = {"tutor", "friend", "quiz"};
-    strlcpy(c->name, "FDict Ai", sizeof(c->name));
-    strlcpy(c->lang, "vi", sizeof(c->lang));
-    strlcpy(c->mode, "auto", sizeof(c->mode));
-    strlcpy(c->role, "tutor", sizeof(c->role));
+    memset(&s_prefs, 0, sizeof(s_prefs));
+    strlcpy(s_prefs.name, "FDict Ai", sizeof(s_prefs.name));
+    strlcpy(s_prefs.lang, "vi", sizeof(s_prefs.lang));
+    strlcpy(s_prefs.mode, "auto", sizeof(s_prefs.mode));
+    strlcpy(s_prefs.role, "tutor", sizeof(s_prefs.role));
+}
+
+static void prefs_from_nvs(void)
+{
+    prefs_defaults();
     nvs_handle_t h;
+    char old_name[sizeof(s_prefs.name)] = "";
     esp_err_t oe = nvs_open(PREF_NS, NVS_READONLY, &h);
     if (oe == ESP_OK) {
-        char buf[sizeof(c->name)];
-        size_t n = sizeof(buf);
-        if (nvs_get_str(h, "ai_name", buf, &n) == ESP_OK && buf[0]) strlcpy(c->name, buf, sizeof(c->name));
+        size_t n = sizeof(old_name);
+        if (nvs_get_str(h, "ai_name", old_name, &n) != ESP_OK) old_name[0] = 0;
         char t[8];
         n = sizeof(t);
-        if (nvs_get_str(h, "ai_lang", t, &n) == ESP_OK && in_list(t, LANGS, 3)) strlcpy(c->lang, t, sizeof(c->lang));
+        if (nvs_get_str(h, "ai_lang", t, &n) == ESP_OK && in_list(t, PREF_LANGS, 3)) strlcpy(s_prefs.lang, t, sizeof(s_prefs.lang));
         n = sizeof(t);
-        if (nvs_get_str(h, "ai_mode", t, &n) == ESP_OK && in_list(t, MODES, 2)) strlcpy(c->mode, t, sizeof(c->mode));
+        if (nvs_get_str(h, "ai_mode", t, &n) == ESP_OK && in_list(t, PREF_MODES, 2)) strlcpy(s_prefs.mode, t, sizeof(s_prefs.mode));
         n = sizeof(t);
-        if (nvs_get_str(h, "ai_role", t, &n) == ESP_OK && in_list(t, ROLES, 3)) strlcpy(c->role, t, sizeof(c->role));
+        if (nvs_get_str(h, "ai_role", t, &n) == ESP_OK && in_list(t, PREF_ROLES, 3)) strlcpy(s_prefs.role, t, sizeof(s_prefs.role));
+        uint8_t u = 0;
+        if (nvs_get_u8(h, "ai_show_text", &u) == ESP_OK) s_prefs.show_text = u ? 1 : 0;
+        u = 0;
+        if (nvs_get_u8(h, "ai_setup_done", &u) == ESP_OK) s_prefs.setup_done = u ? 1 : 0;
         nvs_close(h);
     }
-    utf8_trunc(c->name, PREF_NAME_CHARS);
-    /* Ten mac dinh cu: doi dung chuoi cu, khong doi ten nguoi dung dat. */
-    if (!strcmp(c->name, "Ethics assistant")) {
-        strlcpy(c->name, "FDict Ai", sizeof(c->name));
+    utf8_trunc(s_prefs.name, PREF_NAME_CHARS);
+    /* Ten luon FDict Ai: bo qua ai_name da luu, ghi de NVS neu khac. */
+    if (strcmp(old_name, s_prefs.name) != 0) {
         if (nvs_open(PREF_NS, NVS_READWRITE, &h) == ESP_OK) {
-            (void)nvs_set_str(h, "ai_name", c->name);
+            (void)nvs_set_str(h, "ai_name", s_prefs.name);
             (void)nvs_commit(h);
             nvs_close(h);
         }
     }
-    if (!c->name[0]) strlcpy(c->name, "FDict Ai", sizeof(c->name));
-    ESP_LOGI(TAG, "prefs (nvs %s): name=%s lang=%s mode=%s role=%s", oe == ESP_OK ? "ok" : esp_err_to_name(oe), c->name, c->lang, c->mode, c->role);
+    s_prefs.ready = true;
+    s_prefs.dirty = false;
+    ESP_LOGI(TAG, "prefs (nvs %s): name=%s lang=%s mode=%s role=%s text=%u done=%u",
+             oe == ESP_OK ? "ok" : esp_err_to_name(oe), s_prefs.name, s_prefs.lang, s_prefs.mode, s_prefs.role,
+             (unsigned)s_prefs.show_text, (unsigned)s_prefs.setup_done);
+}
+
+void fd_assist_prefs_load(void)
+{
+    if (!s_prefs.ready) prefs_from_nvs();
+}
+
+void fd_assist_prefs_flush(void)
+{
+    if (!s_prefs.ready || !s_prefs.dirty) return;
+    nvs_handle_t h;
+    if (nvs_open(PREF_NS, NVS_READWRITE, &h) != ESP_OK) return;
+    (void)nvs_set_str(h, "ai_name", s_prefs.name);
+    (void)nvs_set_str(h, "ai_lang", s_prefs.lang);
+    (void)nvs_set_str(h, "ai_mode", s_prefs.mode);
+    (void)nvs_set_str(h, "ai_role", s_prefs.role);
+    (void)nvs_set_u8(h, "ai_show_text", s_prefs.show_text);
+    (void)nvs_set_u8(h, "ai_setup_done", s_prefs.setup_done);
+    (void)nvs_commit(h);
+    nvs_close(h);
+    s_prefs.dirty = false;
+}
+
+static void load_prefs(cfg_t *c)
+{
+    if (!s_prefs.ready) prefs_from_nvs();
+    strlcpy(c->name, s_prefs.name, sizeof(c->name));
+    strlcpy(c->lang, s_prefs.lang, sizeof(c->lang));
+    strlcpy(c->mode, s_prefs.mode, sizeof(c->mode));
+    strlcpy(c->role, s_prefs.role, sizeof(c->role));
+}
+
+bool fd_assist_config_set(const char *key, const char *val)
+{
+    if (!key || !s_prefs.ready) return false;
+    if (!val) val = "";
+    if (!strcmp(key, "name")) return true;   /* ten luon FDict Ai, bo qua gia tri luu */
+    if (!strcmp(key, "lang")) {
+        if (!in_list(val, PREF_LANGS, 3)) return false;
+        if (strcmp(s_prefs.lang, val) != 0) { strlcpy(s_prefs.lang, val, sizeof(s_prefs.lang)); s_prefs.dirty = true; }
+        return true;
+    }
+    if (!strcmp(key, "mode")) {
+        if (!in_list(val, PREF_MODES, 2)) return false;
+        if (strcmp(s_prefs.mode, val) != 0) { strlcpy(s_prefs.mode, val, sizeof(s_prefs.mode)); s_prefs.dirty = true; }
+        fd_assist_set_mode(s_prefs.mode);
+        return true;
+    }
+    if (!strcmp(key, "role")) {
+        if (!in_list(val, PREF_ROLES, 3)) return false;
+        if (strcmp(s_prefs.role, val) != 0) { strlcpy(s_prefs.role, val, sizeof(s_prefs.role)); s_prefs.dirty = true; }
+        return true;
+    }
+    if (!strcmp(key, "show_text")) {
+        uint8_t v = (val[0] == '1' || !strcmp(val, "true")) ? 1 : 0;
+        if (s_prefs.show_text != v) { s_prefs.show_text = v; s_prefs.dirty = true; }
+        return true;
+    }
+    if (!strcmp(key, "setup_done")) {
+        uint8_t v = (val[0] == '1' || !strcmp(val, "true")) ? 1 : 0;
+        if (s_prefs.setup_done != v) { s_prefs.setup_done = v; s_prefs.dirty = true; }
+        return true;
+    }
+    return false;
 }
 static void jcopy(cJSON *j, const char *k, char *dst, size_t cap, const char *def)
 {
@@ -998,14 +1084,13 @@ bool fd_assist_config(const char *key, char *out, size_t cap)
         taskEXIT_CRITICAL(&s_mux);
         return true;
     }
-    if (s_state == FD_AI_OFF || s_state == FD_AI_CONNECTING) {
-        if (!strcmp(key, "mode")) { strlcpy(out, "manual", cap); return true; }
-        return false;
-    }
-    if (!strcmp(key, "name")) strlcpy(out, s_cfg.name, cap);
-    else if (!strcmp(key, "lang")) strlcpy(out, s_cfg.lang, cap);
-    else if (!strcmp(key, "mode")) strlcpy(out, s_cfg.mode, cap);
-    else if (!strcmp(key, "role")) strlcpy(out, s_cfg.role, cap);
+    if (!s_prefs.ready) return false;
+    if (!strcmp(key, "name")) strlcpy(out, s_prefs.name, cap);
+    else if (!strcmp(key, "lang")) strlcpy(out, s_prefs.lang, cap);
+    else if (!strcmp(key, "mode")) strlcpy(out, s_prefs.mode, cap);
+    else if (!strcmp(key, "role")) strlcpy(out, s_prefs.role, cap);
+    else if (!strcmp(key, "show_text")) strlcpy(out, s_prefs.show_text ? "1" : "0", cap);
+    else if (!strcmp(key, "setup_done")) strlcpy(out, s_prefs.setup_done ? "1" : "0", cap);
     else return false;
     return true;
 }
