@@ -145,8 +145,7 @@ static void open_feature(const fd_feature_entry_t *e)
 {
     if (!e) return;
     if (!strcmp(e->type, "shadow")) fd_ui_show(FD_SCR_SHADOW);
-    else if (!strcmp(e->type, "assistant")) fd_ui_show(FD_SCR_ASSIST);
-    else fd_ui_open_berry(e->id);
+    else fd_ui_open_berry(e->id);   /* berry + assistant: tai goi nhu tinh nang khac, chay script */
 }
 
 static void kick_sync_if_idle(void)

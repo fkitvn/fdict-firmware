@@ -235,12 +235,13 @@ void fd_game_cfg_default(fd_game_cfg_t *c)
     c->lives = 3;
 }
 
-/* Kiem JSON goi (hoac meta = goi bo script), dien cfg. Chi type berry (4.9.6 bo tro choi dung san / type catch). */
+/* Kiem JSON goi (hoac meta = goi bo script), dien cfg. type berry hoac assistant (5.7.2). */
 static bool parse_pkg(const cJSON *j, fd_game_cfg_t *c, bool need_script)
 {
     fd_game_cfg_default(c);
     if (!cJSON_IsObject(j) || jint(j, "format", 0) != 1) return false;
-    if (strcmp(jstr(j, "type"), "berry") != 0) return false;
+    const char *type = jstr(j, "type");
+    if (strcmp(type, "berry") != 0 && strcmp(type, "assistant") != 0) return false;
     if (need_script) {
         size_t sl = strlen(jstr(j, "script"));
         if (sl == 0 || sl > FD_GAME_SCRIPT_MAX) return false;
@@ -255,6 +256,7 @@ static bool parse_pkg(const cJSON *j, fd_game_cfg_t *c, bool need_script)
     icon_cpy(c->icon, jstr(j, "icon"));
     ucpy(c->how, sizeof(c->how), jstr(j, "how"));
     c->plain = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(j, "plain"));
+    c->direct = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(j, "direct")) || !strcmp(type, "assistant");
     const cJSON *cf = cJSON_GetObjectItemCaseSensitive(j, "config");
     if (cJSON_IsObject(cf)) {
         c->fall_ms = clampi(jint(cf, "fall_ms", c->fall_ms), 800, 15000);
