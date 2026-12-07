@@ -121,6 +121,7 @@ static char s_sub[FD_AI_TEXT_MAX], s_note[40], s_capb[48];   /* s_sub: STT hoac 
 
 static bool ui_en(void) { return fd_i18n_get_lang() != FD_LANG_VI; }
 #define TT(vi, en) (ui_en() ? (en) : (vi))
+#define T3(vi, en, fr) (fd_i18n_get_lang() == FD_LANG_VI ? (vi) : (fd_i18n_get_lang() == FD_LANG_FR ? (fr) : (en)))
 
 static float clampf(float v, float lo, float hi) { return v < lo ? lo : (v > hi ? hi : v); }
 static int clampi(int v, int lo, int hi) { return v < lo ? lo : (v > hi ? hi : v); }
@@ -366,7 +367,7 @@ static const char *err_text(const char *code)
     if (!strcmp(code, "cfg")) return TT("Ch\u01b0a c\u1ea5u h\u00ecnh AI", "AI not configured");
     if (!strcmp(code, "mem")) return TT("Thi\u1ebfu b\u1ed9 nh\u1edb", "Out of memory");
     if (!strcmp(code, "audio")) return TT("L\u1ed7i \u00e2m thanh", "Audio error");
-    if (!strcmp(code, "off")) return TT("Tr\u1ee3 l\u00fd \u0111ang t\u1eaft", "Assistant is off");
+    if (!strcmp(code, "off")) return T3("FDict AI \u0111ang t\u1eaft", "FDict AI is off", "FDict AI est \u00e9teint");
     if (!strcmp(code, "lost")) return TT("M\u1ea5t k\u1ebft n\u1ed1i", "Connection lost");
     if (!strcmp(code, "timeout")) return TT("H\u1ebft th\u1eddi gian ch\u1edd", "Timed out");
     return code;

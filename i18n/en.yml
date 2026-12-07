@@ -383,7 +383,7 @@ en:
   FEAT_CATCH: Word catch
   FEAT_TIMER: Timer
   FEAT_TRUE: True or false
-  FEAT_AI: AI assistant
+  FEAT_AI: FDict AI
   MOD_CHECKING: 'Checking version…'
   RAM_FREE: '%s / %s (%u,%u%%, %u KB free)'
   SHADOW: Shadowing
