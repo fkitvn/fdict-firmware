@@ -1,4 +1,4 @@
-menu "FDict One"
+menu "FDict"
 
     config FD_TZ
         string "Mui gio (POSIX TZ)"

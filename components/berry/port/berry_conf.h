@@ -8,7 +8,7 @@
 #ifndef BERRY_CONF_H
 #define BERRY_CONF_H
 
-/* FDict One (4.9.0): cau hinh Berry cho tro choi tai ve. Sandbox: khong file, os, sys, debug, gc, introspect,
+/* FDict (4.9.0): cau hinh Berry cho tro choi tai ve. Sandbox: khong file, os, sys, debug, gc, introspect,
  * khong nap bytecode, khong thu vien dong. Cap phat qua fd_berry_malloc (PSRAM, co tran - components/fd_berry).
  * Heartbeat moi 2^13 lenh de fd_berry ngat script chay qua lau. */
 #include <stddef.h>

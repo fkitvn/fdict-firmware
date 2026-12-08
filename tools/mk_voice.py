@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""FDict One: dong goi du lieu giong Pico -> voice.bin cho phan vung flash 'voice' (fd_tts mmap, khong sao chep RAM).
+"""FDict: dong goi du lieu giong Pico -> voice.bin cho phan vung flash 'voice' (fd_tts mmap, khong sao chep RAM).
 Dung: python tools/mk_voice.py [--lang en|fr] <ta.bin> <sg.bin> <out voice.bin>
 Header 32 B (little-endian): magic "FDVOICE1", u32 version=1, u32 ta_off, u32 ta_len, u32 sg_off, u32 sg_len,
 u32 crc32 (zlib, tu byte 32 den het sg). Byte 32..35 = ma ngon ngu ASCII 2 ky tu + \\0\\0 (vd "en\\0\\0", "fr\\0\\0");

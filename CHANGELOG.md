@@ -5,6 +5,11 @@ Build ID (màn _Thông tin_) = 10 ký tự hex đầu (chữ thường) SHA256 c
 
 <!-- Quy ước ghi chú phát hành: một hai câu ngắn, tiếng Việt có dấu, không dùng ký tự đặc biệt như ngoặc kép, gạch chéo, hai chấm, chấm phẩy, gạch nối. -->
 
+## [5.7.3] - 2026-12-08
+
+- Tên máy hiển thị là FDict trên màn chào, bảng nhanh và màn Thông tin.
+- Máy sẵn sàng nhận các bản cập nhật mang tên mới FDict.
+
 ## [5.7.2] - 2026-12-07
 
 - FDict AI chạy bằng gói tính năng và cập nhật không cần firmware mới.

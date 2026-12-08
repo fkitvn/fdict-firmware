@@ -1,4 +1,4 @@
-# FDict One – Hợp đồng API giọng đọc (firmware)
+# FDict – Hợp đồng API giọng đọc (firmware)
 
 
 ## 1. Endpoint

@@ -6,9 +6,9 @@
 - OTA chỉ thay app, không đổi bảng phân vùng hoặc tăng LittleFS. Không có cơ chế chuyển đổi/gate thiết bị dùng bảng cũ trong bản phát triển này. Không tự flash hay xóa thiết bị.
 - `Cài đặt > Thông tin phiên bản > LittleFS` hiển thị dung lượng đang dùng / tổng thực tế của phân vùng được mount.
 
-# FDict One – Máy học từ vựng
+# FDict – Máy học từ vựng
 
-Firmware cho **FDict One**, máy học từ vựng cầm tay (Anh–Việt hoặc Pháp–Việt) chạy trên **ESP32-S3** (bo mạch **Freenove FNK0104B**).
+Firmware cho **FDict**, máy học từ vựng cầm tay (Anh–Việt hoặc Pháp–Việt) chạy trên **ESP32-S3** (bo mạch **Freenove FNK0104B**).
 Viết bằng C trên ESP-IDF 6.1 và LVGL 9.
 
 _English summary at the end._
@@ -186,7 +186,7 @@ esptool --chip esp32s3 -p <PORT> -b 460800 write_flash 0x20000 fdict-firmware-v<
 | Giọng Pico | không chứa giọng                           | Anh            | Pháp              |
 | Nạp bằng   | OTA                                        | USB tại `0x0`  | USB tại `0x0`     |
 
-- **app.bin**: chỉ chương trình FDict One, dùng cho OTA; được ghi vào `ota_0` hoặc `ota_1` (mỗi phân vùng 3 MiB) nên phải < 3 MiB. Không đụng bootloader, `/data` (LittleFS) hay `voice`. **KHÔNG** nạp app.bin ở offset `0x0`.
+- **app.bin**: chỉ chương trình FDict, dùng cho OTA; được ghi vào `ota_0` hoặc `ota_1` (mỗi phân vùng 3 MiB) nên phải < 3 MiB. Không đụng bootloader, `/data` (LittleFS) hay `voice`. **KHÔNG** nạp app.bin ở offset `0x0`.
 - **full.bin**: ảnh gộp (merged image) nạp từ `0x0` qua USB, gồm:
 
 | Offset     | Thành phần                                               |
@@ -324,7 +324,7 @@ partitions.csv        bảng phân vùng 16 MB
 Mã nguồn phát hành theo **Apache License 2.0**, xem [LICENSE](LICENSE) và [NOTICE](NOTICE).
 Copyright 2026 fkit.vn / Đinh Thanh Thịnh.
 
-Tên **FDict** (thiết bị: **FDict One**), **fkit.vn** và logo FDict/fkit.vn (`assets/images/fdict-logo.svg` và các ảnh dẫn xuất) là thương hiệu thuộc sở hữu của **fkit.vn**, **không** thuộc phạm vi giấy phép Apache-2.0. Muốn sử dụng cần được fkit.vn cho phép.
+Tên **FDict**, **fkit.vn** và logo FDict/fkit.vn (`assets/images/fdict-logo.svg` và các ảnh dẫn xuất) là thương hiệu thuộc sở hữu của **fkit.vn**, **không** thuộc phạm vi giấy phép Apache-2.0. Muốn sử dụng cần được fkit.vn cho phép.
 
 Thành phần bên thứ ba (SVOX Pico TTS, LVGL, font Noto Sans/Montserrat, biểu tượng…): xem [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
@@ -332,14 +332,14 @@ Thành phần bên thứ ba (SVOX Pico TTS, LVGL, font Noto Sans/Montserrat, bi�
 
 ## English
 
-**FDict One** is a handheld English-vocabulary trainer on the ESP32-S3 (Freenove FNK0104B: ILI9341 LCD, FT6336U touch, ES8311 audio codec + speaker). Features: LVGL 9 UI (portrait/landscape), flash cards with a pre-session settings screen, Practice (Luyện tập) 2x2 quizzes, Dictionary (Từ điển), Word order (Sắp xếp câu), Parts of speech (Phân loại từ), Gap fill (Điền từ), auto pronunciation, offline study (lessons cached on LittleFS, results queued and sent later), offline pronunciation via SVOX Pico TTS (voice data in a separate `voice` partition), Wi-Fi manager, QR device pairing, and HTTPS OTA updates with SHA256 check and rollback.
+**FDict** is a handheld English-vocabulary trainer on the ESP32-S3 (Freenove FNK0104B: ILI9341 LCD, FT6336U touch, ES8311 audio codec + speaker). Features: LVGL 9 UI (portrait/landscape), flash cards with a pre-session settings screen, Practice (Luyện tập) 2x2 quizzes, Dictionary (Từ điển), Word order (Sắp xếp câu), Parts of speech (Phân loại từ), Gap fill (Điền từ), auto pronunciation, offline study (lessons cached on LittleFS, results queued and sent later), offline pronunciation via SVOX Pico TTS (voice data in a separate `voice` partition), Wi-Fi manager, QR device pairing, and HTTPS OTA updates with SHA256 check and rollback.
 
 - **Build:** ESP-IDF 6.1. Dev English: `idf.py -B build-en -DFD_VOICE_LANG=en build` then `idf.py -B build-en -p <PORT> flash`. Dev French: the same with `-B build-fr -DFD_VOICE_LANG=fr`. Prod is a push to `prod`: one app build, then `full.bin` (English Pico) and `full-fr.bin` (French Pico).
 - **Configure:** production server URLs are Kconfig options (`menuconfig` / git-ignored `sdkconfig`), placeholders in Kconfig by default, and are injected at CI from `DICT_BASE`. The Lab base URL default (`https://fdict-dev.fkit.vn`) is in `components/fd_ota/Kconfig`. Dev workflow flashes over USB only; it does not publish OTA.
 - **First-time flashing:** write `...-full.bin` (English) or `...-full-fr.bin` (French) at `0x0` over USB, or pick the language at <https://fkit.vn/fdict/firmware>.
 - **app.bin vs full images:** app.bin (~1.5 MB, < 3 MiB) is the application only, for OTA into `ota_0`/`ota_1`, never at `0x0`, and it does not change the voice partition. Each full image is written at `0x0` (bootloader `0x0`, partition table `0x8000`, otadata `0x19000`, app `0x20000`, voice `0xE30000`). Prod uploads one app plus both full images from that single app build.
 - **OTA:** updates the app image only (`fdict-firmware-v<ver>-<build>-app.bin`). The device calls `GET {base}/api/ota/check`. The server decides whether an update exists and returns `update`, `release_id`, `fw_version`, `sha256`, `size`, `url`. The device verifies the SHA256 and the version string before switching slots.
-- **License:** Apache-2.0 (`LICENSE`, `NOTICE`). The FDict (device: FDict One) / fkit.vn names and logo are trademarks of fkit.vn and are not covered by the Apache license. Third-party notices: `THIRD_PARTY_NOTICES.md`.
+- **License:** Apache-2.0 (`LICENSE`, `NOTICE`). The FDict / fkit.vn names and logo are trademarks of fkit.vn and are not covered by the Apache license. Third-party notices: `THIRD_PARTY_NOTICES.md`.
 
 ## Quy tắc build firmware: dev và prod
 
