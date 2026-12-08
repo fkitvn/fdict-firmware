@@ -5,6 +5,10 @@ Build ID (màn _Thông tin_) = 10 ký tự hex đầu (chữ thường) SHA256 c
 
 <!-- Quy ước ghi chú phát hành: một hai câu ngắn, tiếng Việt có dấu, không dùng ký tự đặc biệt như ngoặc kép, gạch chéo, hai chấm, chấm phẩy, gạch nối. -->
 
+## [5.7.4] - 2026-12-08
+
+- Tên phiên bản đổi thành FDict.
+
 ## [5.7.3] - 2026-12-08
 
 - Tên máy hiển thị là FDict trên màn chào, bảng nhanh và màn Thông tin.
