@@ -1,4 +1,4 @@
-/* FDict One: cong (port) Berry khong co he thong file. print() -> fd_berry_print (log), input() -> NULL.
+/* FDict: cong (port) Berry khong co he thong file. print() -> fd_berry_print (log), input() -> NULL.
  * Moi ham file tra loi that bai de script khong doc / ghi duoc gi tren may. */
 #include "berry.h"
 #include "be_mem.h"

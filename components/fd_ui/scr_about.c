@@ -1,5 +1,5 @@
 /* Cai dat > Thong tin phien ban (khong header, nen sang). Mot cot duy nhat, cuon doc, canh giua:
- *   FDict One - 1.1.8    (Montserrat 32; khong vua chieu ngang -> Montserrat 24, van khong vua thi xuong dong)
+ *   FDict - 1.1.8    (Montserrat 32; khong vua chieu ngang -> Montserrat 24, van khong vua thi xuong dong)
  *   tieu de + dong Firmware = FD_FW_NAME (gom tien to dev- khi build tren nhanh dev)
  *   bang nhan | gia tri (toan chieu rong, nhan 96px xam nhat, hang >= 24px, ke manh)
  * FD_FW_NAME / FD_FW_SEMVER sinh luc build tu PROJECT_VER (build/fd_fw_name.h, CMakeLists.txt goc). */
@@ -44,10 +44,16 @@ static const int8_t ORDER[] = {-1, R_CHIP, R_DEVID, R_LCD,
                                -3, R_FLASH, R_LITTLEFS, R_RAM, R_PSRAM,
                                -4, R_IP, R_MAC, R_OTA};
 static lv_obj_t *s_val[R_COUNT];
-/* Hien thi day du FD_FW_NAME (vd "dev-FDict One - x.y.z" tren nhanh dev) */
+/* Hien thi FD_FW_NAME (vd "dev-FDict - x.y.z" tren nhanh dev). Chi doi cach hien thi: PROJECT_VER va fw_version gui may chu
+   van la "FDict One - x.y.z" (dinh dang OTA, KHONG doi). */
 static const char *fw_display(void)
 {
-    return FD_FW_NAME;
+    static char buf[40];
+    static const char kOld[] = "FDict One - ";
+    const char *p = strstr(FD_FW_NAME, kOld);
+    if (!p) return FD_FW_NAME;
+    snprintf(buf, sizeof(buf), "%.*sFDict - %s", (int)(p - FD_FW_NAME), FD_FW_NAME, p + sizeof(kOld) - 1);
+    return buf;
 }
 static lv_obj_t *s_ota_msg, *s_ota_spin;
 static lv_timer_t *s_ota_timer;
@@ -416,7 +422,7 @@ static void build(lv_obj_t *scr)
     lv_obj_set_style_bg_opa(col, LV_OPA_60, LV_PART_SCROLLBAR);
     lv_obj_set_style_radius(col, 2, LV_PART_SCROLLBAR);
 
-    /* Tieu de: "FDict One - <phien ban>". Mont 32 neu vua 1 dong, khong thi Mont 24 (van tran thi tu xuong dong) */
+    /* Tieu de: "FDict - <phien ban>". Mont 32 neu vua 1 dong, khong thi Mont 24 (van tran thi tu xuong dong) */
     const char *title = fw_display();
     int32_t avail = lv_display_get_horizontal_resolution(NULL) - 2 * 14;   /* pad_hor cua col */
     lv_point_t ts;

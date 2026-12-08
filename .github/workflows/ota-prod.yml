@@ -389,7 +389,7 @@ jobs:
 
           BODY="$(mktemp)"
           {
-            echo "## FDict One - $SEMVER"
+            echo "## FDict - $SEMVER"
             echo ""
             echo "${NOTES_VI:-Cập nhật firmware}"
             echo ""
@@ -424,7 +424,7 @@ jobs:
           gh release create "$TAG" \
             --repo "$REPO" \
             --target "$GITHUB_SHA" \
-            --title "FDict One - $SEMVER" \
+            --title "FDict - $SEMVER" \
             --notes-file "$BODY" \
             "$REL_DIR/${BASE}-full.bin" \
             "$REL_DIR/${BASE}-full-fr.bin" \

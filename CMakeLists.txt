@@ -1,4 +1,4 @@
-# FDict One firmware (ESP32-S3, board Freenove FNK0104B)
+# FDict firmware (ESP32-S3, board Freenove FNK0104B)
 cmake_minimum_required(VERSION 3.16)
 
 

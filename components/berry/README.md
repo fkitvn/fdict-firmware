@@ -1,4 +1,4 @@
-# Berry cho FDict One
+# Berry cho FDict
 
 Ngôn ngữ script Berry (MIT, https://github.com/berry-lang/berry), commit `9f6fbc9`, dùng cho trò chơi tải về (gói `type: "berry"`, firmware 4.9.0 trở lên).
 

@@ -1,4 +1,4 @@
-menu "FDict One UI"
+menu "FDict UI"
 
     config FD_SLEEP_BTN
         bool "Nut Ngu (deep sleep) trong bang cai dat nhanh"
