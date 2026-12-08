@@ -621,26 +621,34 @@ static void url_enc(char *o, size_t n, const char *s)
     if (n) o[i < n ? i : n - 1] = 0;
 }
 
-/* "FDict One - x.y.z" (dinh dang duy nhat) -> con tro toi "x.y.z"; NULL neu sai dinh dang.
- * Che do nguoi dung (s_lab=0): bat buoc bat dau bang "FDict One - " (khong nhan anh dev-).
- * Che do nha phat trien (s_lab=1): cho phep tien to tuy chon [a-z0-9]+- ngay truoc
- * "FDict One - " (vd "dev-FDict One - 5.7.0" va ca "FDict One - 5.7.0"). */
+/* 5.7.3 (ban cau noi): nhan ca hai tien to "FDict One - " (den 5.7.3) va "FDict - " (tu 5.7.4).
+ * Firmware <= 5.7.2 chi nhan "FDict One - ": may chu khong bao gio moi may do len anh "FDict - ". */
+static const char *fw_semver_prefix(const char *p)
+{
+    static const char kOld[] = "FDict One - ";
+    static const char kNew[] = "FDict - ";
+    if (!strncmp(p, kOld, sizeof(kOld) - 1)) return p + sizeof(kOld) - 1;
+    if (!strncmp(p, kNew, sizeof(kNew) - 1)) return p + sizeof(kNew) - 1;
+    return NULL;
+}
+
+/* "FDict One - x.y.z" hoac "FDict - x.y.z" -> con tro toi "x.y.z"; NULL neu sai dinh dang.
+ * Che do nguoi dung (s_lab=0): bat buoc bat dau bang mot trong hai tien to (khong nhan anh dev-).
+ * Che do nha phat trien (s_lab=1): cho phep them tien to tuy chon [a-z0-9]+- ngay truoc
+ * (vd "dev-FDict One - 5.7.0", "dev-FDict - 5.7.4" va ca dang khong dev-). */
 static const char *fw_semver(const char *v)
 {
-    static const char kPrefix[] = "FDict One - ";
-    const size_t kPrefixLen = sizeof(kPrefix) - 1;
-    const char *p;
+    const char *p, *r;
     if (!v) return NULL;
-    if (!strncmp(v, kPrefix, kPrefixLen)) return v + kPrefixLen;
+    if ((r = fw_semver_prefix(v))) return r;
     if (!s_lab) return NULL;
-    /* Tien to [a-z0-9]+- ngay truoc "FDict One - "; dung o NUL (a[] da them 0). */
+    /* Tien to [a-z0-9]+- ngay truoc tien to ten; dung o NUL (a[] da them 0). */
     if (!((*v >= 'a' && *v <= 'z') || (*v >= '0' && *v <= '9'))) return NULL;
     p = v + 1;
     while ((*p >= 'a' && *p <= 'z') || (*p >= '0' && *p <= '9')) p++;
     if (*p != '-') return NULL;
     p++;
-    if (!strncmp(p, kPrefix, kPrefixLen)) return p + kPrefixLen;
-    return NULL;
+    return fw_semver_prefix(p);
 }
 
 /* img = esp_app_desc.version (char[32], co the khong co NUL); so sanh theo x.y.z */

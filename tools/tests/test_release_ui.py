@@ -141,7 +141,7 @@ class ReleaseUiRegression(unittest.TestCase):
         print("POS: existing sync TSV and optional JSON -> PSRAM card snapshot -> both footers; missing/blank hidden")
 
     def test_release_version(self):
-        version = re.search(r'set\(PROJECT_VER "FDict One - (\d+\.\d+\.\d+)"\)', text("CMakeLists.txt")).group(1)
+        version = re.search(r'set\(PROJECT_VER "FDict(?: One)? - (\d+\.\d+\.\d+)"\)', text("CMakeLists.txt")).group(1)
         latest = re.search(r"^## \[(.*?)\]", text("CHANGELOG.md"), re.M).group(1)
         self.assertEqual(version, latest)
 

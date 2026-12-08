@@ -3,7 +3,7 @@
 # Ghi OTA_BIN, FULL_BIN, FULL_BIN_FR, FW_VERSION, BUILD_ID, NOTES_VI vao $GITHUB_ENV.
 # Khong build idf.py lan hai: anh Phap chi thay voice.bin, cung ELF / build_id.
 #
-# - FW_VERSION: PROJECT_VER trong CMakeLists.txt goc ("FDict One - x.y.z", co dau cach), doi chieu voi esp_app_desc.version trong file bin.
+# - FW_VERSION: PROJECT_VER trong CMakeLists.txt goc ("FDict One - x.y.z" hoac "FDict - x.y.z", co dau cach), doi chieu voi esp_app_desc.version trong file bin.
 #   Ten file/tag chi dung SEMVER (x.y.z), khong dung FW_VERSION.
 # - BUILD_ID  : 10 hex dau (chu thuong) SHA256 file ELF (= esp_app_get_elf_sha256() tren may, man Thong tin),
 #               doi chieu voi app_elf_sha256 trong esp_app_desc cua file bin.
@@ -32,9 +32,9 @@ PY="$(command -v python3 || command -v python)"
 # ---------- phien ban tu source ----------
 FW_VERSION="$(sed -nE 's/^[[:space:]]*set\(PROJECT_VER[[:space:]]+"([^"]+)"\).*/\1/p' CMakeLists.txt | head -n1)"
 [[ -n "$FW_VERSION" ]] || die "Khong doc duoc PROJECT_VER trong CMakeLists.txt"
-FW_RE='^FDict One - ([0-9]+)\.([0-9]+)\.([0-9]+)$'   # dinh dang duy nhat
+FW_RE='^FDict( One)? - ([0-9]+)\.([0-9]+)\.([0-9]+)$'   # "FDict One - x.y.z" (den 5.7.3) hoac "FDict - x.y.z"
 [[ "$FW_VERSION" =~ $FW_RE ]] || die "PROJECT_VER sai dinh dang: $FW_VERSION"
-SEMVER="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.${BASH_REMATCH[3]}"
+SEMVER="${BASH_REMATCH[2]}.${BASH_REMATCH[3]}.${BASH_REMATCH[4]}"
 
 CL_TOP="$(sed -nE 's/^## \[([^]]+)\].*/\1/p' CHANGELOG.md | head -n1)"
 [[ "$CL_TOP" == "$SEMVER" ]] || die "Muc dau CHANGELOG.md ($CL_TOP) khac PROJECT_VER ($SEMVER)"
