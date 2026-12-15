@@ -8,8 +8,12 @@ Chay:  python3 tools/icons/gen_icons.py [--out components/fd_ui] [--preview icon
 Can:   Python 3, Pillow, cairosvg, mang (tai tu raw.githubusercontent.com, co cache tools/icons/cache).
 """
 import argparse, colorsys, io, os, urllib.parse, urllib.request
-from PIL import Image
-import cairosvg
+from PIL import Image, ImageFilter
+import numpy as np
+try:
+    import cairosvg   # chi can cho icon nho tu SVG (Material Symbols)
+except (ImportError, OSError):
+    cairosvg = None
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CACHE = os.path.join(HERE, "cache")
@@ -38,7 +42,8 @@ TILES = [
     ("img_game_joystick", "Joystick", "joystick_3d.png", "Trò chơi Berry", None),
     ("img_game_zap", "High voltage", "high_voltage_3d.png", "Siêu tốc", None),
     # 5.7.0 icon Tro ly AI
-    ("img_game_robot", "Robot", "robot_3d.png", "Trợ lý AI", None),
+    # FDict AI: bong bong chat Fluent "Speech balloon" (doi sang tong tim) + ngoi sao lap lanh Fluent "Sparkles" (dau AI)
+    ("img_game_robot", "Speech balloon + Sparkles", "", "FDict AI", "chat_sparkle"),
 ]
 TILE_PX = 48
 
@@ -133,6 +138,83 @@ def emit_a8(name, im, header, out_dir):
     open(os.path.join(out_dir, name + ".c"), "w", newline="\n").write(src)
 
 
+def _components(mask):
+    """Gan nhan vung lien thong 8 huong (khong can scipy)."""
+    from collections import deque
+    h, w = mask.shape
+    lab = np.zeros((h, w), int)
+    n = 0
+    for y in range(h):
+        for x in range(w):
+            if mask[y, x] and lab[y, x] == 0:
+                n += 1
+                q = deque([(y, x)])
+                lab[y, x] = n
+                while q:
+                    cy, cx = q.popleft()
+                    for dy in (-1, 0, 1):
+                        for dx in (-1, 0, 1):
+                            ny, nx = cy + dy, cx + dx
+                            if 0 <= ny < h and 0 <= nx < w and mask[ny, nx] and lab[ny, nx] == 0:
+                                lab[ny, nx] = n
+                                q.append((ny, nx))
+    return lab, n
+
+
+def biggest_sparkle(im):
+    """Fluent "Sparkles" co 3 ngoi sao: giu ngoi sao lon nhat (ke ca vien mem), bo 2 ngoi nho."""
+    arr = np.array(im.convert("RGBA"))
+    lab, n = _components(arr[..., 3] > 8)
+    sizes = sorted(((int((lab == k).sum()), k) for k in range(1, n + 1)), reverse=True)
+    m = Image.fromarray(((lab == sizes[0][1]) * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(5))
+    arr[..., 3] = np.where(np.array(m) > 0, arr[..., 3], 0)
+    out = Image.fromarray(arr)
+    return out.crop(out.getchannel("A").getbbox())
+
+
+def tint_purple(im, hue_hex="8B7BD8", sat_mul=1.6, l_lo=0.45, l_hi=0.88):
+    """Bong bong chat Fluent goc trang tim rat nhat, kho thay tren nen Home sang:
+    giu sang toi tung diem (khoi 3D) nhung chuyen sang tong tim va dam hon."""
+    a = np.array(im.convert("RGBA")).astype(float) / 255
+    lum = 0.299 * a[..., 0] + 0.587 * a[..., 1] + 0.114 * a[..., 2]
+    m = a[..., 3] > 0.02
+    lo, hi = np.percentile(lum[m], [2, 98])
+    hue, _, sat0 = colorsys.rgb_to_hls(*[int(hue_hex[i:i + 2], 16) / 255 for i in (0, 2, 4)])
+    ln = l_lo + (l_hi - l_lo) * np.clip((lum - lo) / max(1e-6, hi - lo), 0, 1)
+    sat = min(1.0, sat0 * sat_mul)
+    o = a.copy()
+    for y in range(lum.shape[0]):
+        for x in range(lum.shape[1]):
+            if m[y, x]:
+                o[y, x, :3] = colorsys.hls_to_rgb(hue, ln[y, x], sat)
+    return Image.fromarray((o * 255).round().astype(np.uint8))
+
+
+def chat_sparkle_icon():
+    """Icon FDict AI 256x256: bong bong chat tim + ngoi sao lap lanh vang cam o goc tren phai, can giua khung nhu cac o khac."""
+    bub = Image.open(io.BytesIO(fetch(FLUENT + urllib.parse.quote("Speech balloon/3D/speech_balloon_3d.png"),
+                                     "speech_balloon_3d.png"))).convert("RGBA")
+    spk = Image.open(io.BytesIO(fetch(FLUENT + urllib.parse.quote("Sparkles/3D/sparkles_3d.png"),
+                                     "sparkles_3d.png"))).convert("RGBA")
+    b0 = tint_purple(bub.crop(bub.getchannel("A").getbbox()))
+    s0 = biggest_sparkle(spk)
+
+    def rs(im, wpx):
+        hpx = int(im.height * wpx / im.width)
+        return im.convert("RGBa").resize((wpx, hpx), Image.LANCZOS).convert("RGBA")
+
+    c = Image.new("RGBA", (256, 256), (0, 0, 0, 0))
+    c.alpha_composite(rs(b0, 210), (8, 44))
+    c.alpha_composite(rs(s0, 96), (150, 6))
+    content = c.crop(c.getchannel("A").getbbox())
+    scale = min(224 / content.width, 224 / content.height)
+    nw, nh = int(round(content.width * scale)), int(round(content.height * scale))
+    canvas = Image.new("RGBA", (256, 256), (0, 0, 0, 0))
+    canvas.alpha_composite(content.convert("RGBa").resize((nw, nh), Image.LANCZOS).convert("RGBA"),
+                           ((256 - nw) // 2, (256 - nh) // 2))
+    return canvas
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=os.path.join(HERE, "..", "..", "components", "fd_ui"))
@@ -149,9 +231,19 @@ def main():
                f" * https://github.com/microsoft/fluentui-emoji  - {px}x{px} RGB565A8.\n"
                " * Sinh tu dong boi tools/icons/gen_icons.py - khong sua tay. */")
         emit_rgb565a8(name, im, hdr, a.out)
-    if a.only:
-        return
     for name, folder, fname, label, fix in TILES:
+        if a.only and a.only != name:
+            continue
+        if fix == "chat_sparkle":
+            im = chat_sparkle_icon()
+            im = resize_premul(im, TILE_PX)
+            tiles.append((label, im))
+            hdr = (f"/* Icon o Home \"{label}\" - Microsoft Fluent Emoji 3D \"Speech balloon\" (doi sang tong tim)\n"
+                   " * + ngoi sao lap lanh Fluent \"Sparkles\", (c) Microsoft, MIT License.\n"
+                   f" * https://github.com/microsoft/fluentui-emoji  - {TILE_PX}x{TILE_PX} RGB565A8.\n"
+                   " * Sinh tu dong boi tools/icons/gen_icons.py - khong sua tay. */")
+            emit_rgb565a8(name, im, hdr, a.out)
+            continue
         url = FLUENT + urllib.parse.quote(f"{folder}/3D/{fname}")
         im = Image.open(io.BytesIO(fetch(url, fname))).convert("RGBA")
         if fix == "slate":
@@ -164,6 +256,8 @@ def main():
                ".\n * Sinh tu dong boi tools/icons/gen_icons.py - khong sua tay. */")
         emit_rgb565a8(name, im, hdr, a.out)
     for name, sym, px, desc in SMALL:
+        if a.only and a.only != name:
+            continue
         url = MSYM + f"{sym}/materialsymbolsrounded/{sym}_24px.svg"
         svg = fetch(url, f"{sym}_rounded_24px.svg")
         # render 4x roi Lanczos xuong (sac net hon render truc tiep o kich thuoc nho)

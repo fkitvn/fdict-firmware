@@ -632,6 +632,9 @@ enum { Z_LEFT = 1, Z_RIGHT = 2, Z_TOP = 4, Z_BOTTOM = 8 };
 static uint8_t s_zones;            /* cac vung mep chua diem bat dau */
 static bool s_gesture_claimed;      /* vuot da gianh quyen: nut duoi tay da bi huy */
 static bool s_back_ok;              /* diem bat dau khong nam tren widget keo ngang -> cho phep quay lai */
+static bool s_small_icon;           /* bat dau tren nut icon gon (vd Nghe lai): khong huy cham som, vuot du dai van quay lai */
+static bool s_tap_moved;            /* 5.7.4 chung moi man: ngon tay di > FD_SWIPE_TAP_SLOP_PX tu luc cham = vuot, khong phai cham */
+static bool s_click_block;          /* lan nha nay: chan CLICKED / SHORT_CLICKED toi moi widget (native lan doi tuong Berry) */
 
 /* Doi tuong (hoac cha) can keo ngang -> khong bien vuot ngang thanh "quay lai" */
 static bool needs_hdrag(lv_obj_t *o)
@@ -683,7 +686,13 @@ static void edge_indev_cb(lv_event_t *ev)
     lv_event_code_t code = lv_event_get_code(ev);
     lv_point_t p;
     lv_indev_get_point(indev, &p);
+    if (code == LV_EVENT_CLICKED || code == LV_EVENT_SHORT_CLICKED) {
+        if (s_click_block) lv_indev_stop_processing(indev);
+        return;
+    }
     if (code == LV_EVENT_PRESSED) {
+        s_tap_moved = false;
+        s_click_block = false;
         int32_t w = lv_display_get_horizontal_resolution(NULL);
         int32_t h = lv_display_get_vertical_resolution(NULL);
         s_edge = EDGE_NONE;
@@ -708,11 +717,13 @@ static void edge_indev_cb(lv_event_t *ev)
             if (!o) o = lv_indev_search_obj(lv_layer_top(), &p);
             if (!o) o = lv_indev_search_obj(lv_screen_active(), &p);
             s_back_ok = !needs_hdrag(o);   /* ngoai le ap dung cho moi vuot quay lai */
-            /* Nut icon gon o mep (vd Nghe lai): cham khong bat dau cu chi mep; vuot van duoc neu cham ngoai nut. */
+            /* Nut icon gon o mep (vd Nghe lai): cham khong bi huy som. 5.7.4: vuot du dai van quay lai (truoc day chan ca cu chi
+             * nen FDict AI, chip va thung rac nho o mep, khong vuot ngang ve duoc). */
+            s_small_icon = false;
             for (lv_obj_t *x = o; x; x = lv_obj_get_parent(x)) {
                 if (!lv_obj_is_clickable(x)) continue;
                 int32_t ow = lv_obj_get_width(x), oh = lv_obj_get_height(x);
-                if (ow > 0 && oh > 0 && ow <= 72 && oh <= 72) { s_back_ok = false; break; }
+                if (ow > 0 && oh > 0 && ow <= 72 && oh <= 72) { s_small_icon = true; break; }
             }
         }
         if (p.y < FD_SWIPE_TOP_PX) s_zones |= Z_TOP;
@@ -774,6 +785,9 @@ static void edge_on_release(lv_indev_t *indev)
     s_zones = 0;
     bool back_ok = s_back_ok;
     s_back_ok = false;
+    /* Chung moi man: vuot qua nguong thi khong tinh la cham (tru slider / o nhap / ban phim keo ngang) */
+    s_click_block = back_ok && (s_tap_moved || LV_MAX(adx, ady) > FD_SWIPE_TAP_SLOP_PX);
+    s_tap_moved = false;
     /* Truc chinh troi hon la du (~45 do) - truoc day doi |dx| > 2|dy| (~27 do) nen vuot ngon cai hoi cheo bi loai */
     if (e == EDGE_QUICK) {
         hit = -dy >= SWIPE_PX && ady > adx;
@@ -796,11 +810,13 @@ static void edge_on_release(lv_indev_t *indev)
  * Huong nguoc (vd keo list len khi bat dau o mep tren) khong bi huy -> list van cuon. */
 static void edge_on_move(lv_indev_t *indev)
 {
-    if (s_gesture_claimed || !s_zones || !s_back_ok) return;
+    if (!s_back_ok) return;
     lv_point_t p;
     lv_indev_get_point(indev, &p);
     int32_t dx = p.x - s_edge_start.x, dy = p.y - s_edge_start.y;
     int32_t adx = LV_ABS(dx), ady = LV_ABS(dy);
+    if (LV_MAX(adx, ady) > FD_SWIPE_TAP_SLOP_PX) s_tap_moved = true;
+    if (s_gesture_claimed || !s_zones || s_small_icon) return;
     if (LV_MAX(adx, ady) <= FD_SWIPE_TAP_SLOP_PX) return;
     bool g = false;
     if (adx > ady) g = ((s_zones & Z_LEFT) && dx > 0) || ((s_zones & Z_RIGHT) && dx < 0);
@@ -864,6 +880,8 @@ esp_err_t fd_ui_start(fd_scr_t first)
         if (s_touch_read) lv_indev_set_read_cb(ti, touch_read_wrap);
         lv_indev_add_event_cb(ti, edge_indev_cb, LV_EVENT_PRESSED, NULL);
         lv_indev_add_event_cb(ti, edge_indev_cb, LV_EVENT_RELEASED, NULL);
+        lv_indev_add_event_cb(ti, edge_indev_cb, LV_EVENT_CLICKED, NULL);
+        lv_indev_add_event_cb(ti, edge_indev_cb, LV_EVENT_SHORT_CLICKED, NULL);
     }
     fd_display_unlock();
     fd_audio_reset_codec();   /* boot (ke ca sau nap fw / thuc tu deep sleep): reset codec+PA */

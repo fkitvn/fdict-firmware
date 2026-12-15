@@ -116,6 +116,7 @@ static fd_berry_cmd_t s_cmd[CMD_Q];
 static int s_cmd_h, s_cmd_n;
 static char *s_long;                     /* PSRAM FD_BERRY_LONG_MAX */
 static volatile bool s_long_pend, s_busy, s_hold_back;
+static volatile bool s_has_drag, s_has_pan;   /* 5.7.4: script co drag() / pan() thi moi chuyen su kien cham-keo (chung cho moi tinh nang) */
 static fd_berry_roll_item_t *s_roll;     /* PSRAM FD_BERRY_ROLL_MAX */
 static fd_berry_roll_t s_rst;
 static fd_berry_roll_mark_t s_marks[FD_BERRY_MARK_MAX];
@@ -1200,6 +1201,10 @@ static void run_game(void)
     be_pop(vm, be_top(vm));
     free(s_cfg.script);   /* da bien dich, giai phong ma nguon som */
     s_cfg.script = NULL;
+    s_has_drag = be_getglobal(vm, "drag") && be_isfunction(vm, -1);
+    be_pop(vm, 1);
+    s_has_pan = be_getglobal(vm, "pan") && be_isfunction(vm, -1);
+    be_pop(vm, 1);
     if (s_cfg.need_init) {   /* 5.4.0: goi tinh nang phai co init(), khong thi man hinh dung ban C */
         bool has = be_getglobal(vm, "init") && be_isfunction(vm, -1);
         be_pop(vm, 1);
@@ -1312,6 +1317,7 @@ bool fd_berry_start(const fd_berry_cfg_t *cfg)
     s_long_pend = false;
     s_busy = false;
     s_hold_back = false;
+    s_has_drag = s_has_pan = false;
     memset(&s_rst, 0, sizeof(s_rst));
     memset(s_marks, 0, sizeof(s_marks));
     s_nmark = 0;
@@ -1371,7 +1377,7 @@ void fd_berry_event(fd_berry_ev_t type, int arg)
 
 void fd_berry_drag(int id, int x)
 {
-    if (!s_running || !s_q) return;
+    if (!s_running || !s_q || !s_has_drag) return;
     bool send = false;
     taskENTER_CRITICAL(&s_drag_mux);
     s_drag_id = (int16_t)id;
@@ -1389,7 +1395,7 @@ void fd_berry_drag(int id, int x)
 
 void fd_berry_pan(int x, int y)
 {
-    if (!s_running || !s_q) return;
+    if (!s_running || !s_q || !s_has_pan) return;
     bool send = false;
     taskENTER_CRITICAL(&s_drag_mux);
     s_pan_x = (int16_t)x;

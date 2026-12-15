@@ -2,10 +2,11 @@
 cmake_minimum_required(VERSION 3.16)
 
 
-# Ten firmware = app version (esp_app_desc.version, char[32]): "FDict One - x.y.z" (dinh dang duy nhat).
+# Ten firmware = app version (esp_app_desc.version, char[32]): "FDict - x.y.z" (tu 5.7.4). Ban den 5.7.3 dung "FDict One - x.y.z".
+# CHI phat hanh "FDict - " khi ban cau noi 5.7.3 (nhan ca hai tien to) da phat hanh va con published: may chu chi moi may >= 5.7.3 len anh "FDict - ".
 # Build ID = 10 ky tu hex dau (chu thuong) cua SHA256 file ELF (vd 3fa9c01b7e).
-set(PROJECT_VER "FDict One - 5.7.3")
-# Tien to theo nhanh git (tu dong, KHONG sua tay): nhanh dung "dev" -> "dev-FDict One - x.y.z";
+set(PROJECT_VER "FDict - 5.7.4")
+# Tien to theo nhanh git (tu dong, KHONG sua tay): nhanh dung "dev" -> "dev-FDict - x.y.z";
 # moi nhanh/trang thai khac (prod, detached HEAD, CI tren prod, khong co git) -> giu nguyen.
 # Nhanh: git rev-parse --abbrev-ref HEAD; neu detached ("HEAD") / loi -> env GITHUB_REF_NAME, roi CI_COMMIT_BRANCH.
 # Ghi de: env FD_FW_SUFFIX (vd "" hoac "dev-"; chi chap nhan rong hoac [a-z0-9]+-).
@@ -57,7 +58,7 @@ include($ENV{IDF_PATH}/tools/cmake/project.cmake)
 # FD_FW_NAME = PROJECT_VER (QR, log khoi dong, OTA); FD_FW_SEMVER = phan x.y.z.
 # PROJECT_VER co dau cach -> khong truyen qua -D (de vo quoting tuy generator/shell);
 # sinh header build/fd_fw_name.h roi -include cho moi component.
-# Tien to tuy chon (dev-) truoc "FDict One - x.y.z"; FD_FW_SEMVER luon la x.y.z thuan.
+# Tien to tuy chon (dev-) truoc "FDict - x.y.z"; FD_FW_SEMVER luon la x.y.z thuan.
 if(PROJECT_VER MATCHES "([0-9]+\\.[0-9]+\\.[0-9]+)$")
     set(FD_FW_SEMVER "${CMAKE_MATCH_1}")
 else()

@@ -236,6 +236,19 @@ void fd_game_cfg_default(fd_game_cfg_t *c)
 }
 
 /* Kiem JSON goi (hoac meta = goi bo script), dien cfg. type berry hoac assistant (5.7.2). */
+/* 5.7.4: doc i18n.<vi|en|fr>.name cua goi / muc danh sach. */
+static void parse_i18n_names(const cJSON *it, char out[3][FD_GAME_NAME_LEN])
+{
+    static const char *const L[3] = {"vi", "en", "fr"};
+    for (int i = 0; i < 3; i++) out[i][0] = 0;
+    const cJSON *i18n = cJSON_GetObjectItemCaseSensitive(it, "i18n");
+    if (!cJSON_IsObject(i18n)) return;
+    for (int i = 0; i < 3; i++) {
+        const cJSON *o = cJSON_GetObjectItemCaseSensitive(i18n, L[i]);
+        if (cJSON_IsObject(o)) ucpy(out[i], FD_GAME_NAME_LEN, jstr(o, "name"));
+    }
+}
+
 static bool parse_pkg(const cJSON *j, fd_game_cfg_t *c, bool need_script)
 {
     fd_game_cfg_default(c);
@@ -250,6 +263,7 @@ static bool parse_pkg(const cJSON *j, fd_game_cfg_t *c, bool need_script)
     if (!safe_id(id)) return false;
     ucpy(c->id, sizeof(c->id), id);
     ucpy(c->name, sizeof(c->name), jstr(j, "name")[0] ? jstr(j, "name") : id);
+    parse_i18n_names(j, c->name_l);
     ucpy(c->version, sizeof(c->version), jstr(j, "version"));
     ucpy(c->min_fw, sizeof(c->min_fw), jstr(j, "min_fw"));
     c->runnable = fw_ok(c->min_fw);

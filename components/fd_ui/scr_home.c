@@ -184,7 +184,7 @@ static void feat_paint_one(int i)
     if (!s_ft[i].supported) {
         if (have && !online) {
             lv_obj_set_style_opa(s_ft_btn[i], LV_OPA_COVER, 0);
-            lv_label_set_text(s_ft_lbl[i], fd_i18n_feat(s_ft[i].id, s_ft[i].name));
+            lv_label_set_text(s_ft_lbl[i], fd_i18n_feat_loc(s_ft[i].id, s_ft[i].name_l, s_ft[i].name));
             return;
         }
         char nm[48];
@@ -196,7 +196,7 @@ static void feat_paint_one(int i)
     bool ready = feat_ready(&s_ft[i]);
     if (have && !online) ready = true;
     lv_obj_set_style_opa(s_ft_btn[i], ready ? LV_OPA_COVER : LV_OPA_40, 0);
-    lv_label_set_text(s_ft_lbl[i], ready || !have ? fd_i18n_feat(s_ft[i].id, s_ft[i].name) : _("GAME_NEED_UPDATE"));
+    lv_label_set_text(s_ft_lbl[i], ready || !have ? fd_i18n_feat_loc(s_ft[i].id, s_ft[i].name_l, s_ft[i].name) : _("GAME_NEED_UPDATE"));
 }
 
 static void feat_paint_all(void)

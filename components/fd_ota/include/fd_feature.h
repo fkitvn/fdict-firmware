@@ -23,6 +23,7 @@ extern "C" {
 typedef struct {
     char id[FD_FEAT_ID_LEN];
     char name[FD_FEAT_NAME_LEN];
+    char name_l[3][FD_FEAT_NAME_LEN];   /* 5.7.4: i18n.<vi|en|fr>.name trong danh sach, rong = khong co */
     char version[FD_FEAT_VER_LEN];
     char min_fw[FD_FEAT_VER_LEN];
     char sha256[65];

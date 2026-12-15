@@ -796,8 +796,10 @@ static void write_event(const char *line, const char *wid, const char *kind, boo
  * Moi su kien trong phien gui kem "s" (ma phien) va "t" (ms tu su kien truoc hoac tu luc bat dau, toi da 300000).
  * Chi goi tu luong giao dien. Ngoai phien thi khong gui s, t. */
 #define SESS_T_MAX 300000
+#define SESS_T_LONG 21600000   /* 5.7.4: phien tinh nang (Bam gio, FDict AI...) dai toi 6 gio */
+static long s_t_cap = SESS_T_MAX;
 static char s_sid[20];
-static char s_smod[16];
+static char s_smod[32];
 static int64_t s_sess_ms;
 
 void fd_sync_session_begin(const char *mod)
@@ -815,19 +817,28 @@ void fd_sync_session_end(void)
 
 static void ev_meta(char *dst, size_t cap, const char *m, int hints);
 
+/* 5.7.4: moi tinh nang tai ve (id a-z 0-9 gach noi, toi da 15 ky tu) deu ghi duoc phien, tru ten ket qua hoc tu. */
 static bool session_kind(const char *k)
 {
-    return k && (!strcmp(k, "shadow") || !strcmp(k, "balloon-pop") || !strcmp(k, "catch") || !strcmp(k, "true-false"));
+    static const char *const CORE[] = {"quiz", "pos", "card", "sen", "spell", "order", "cloze", "hear"};
+    if (!k || !*k || strlen(k) > 31) return false;   /* khop FEATURE_ID_RE: [a-z0-9][a-z0-9_-]{0,30} */
+    for (size_t i = 0; i < sizeof(CORE) / sizeof(CORE[0]); i++)
+        if (!strcmp(k, CORE[i])) return false;
+    for (const char *p = k; *p; p++)
+        if (!((*p >= 'a' && *p <= 'z') || (*p >= '0' && *p <= '9') || (p != k && (*p == '-' || *p == '_')))) return false;
+    return true;
 }
 
 void fd_sync_event_session(const char *kind)
 {
     if (!s_mx || !s_evmx || !session_kind(kind)) return;
-    char k[16];
+    char k[32];
     strlcpy(k, kind, sizeof(k));
-    char meta[96];
+    char meta[112];
+    s_t_cap = SESS_T_LONG;   /* t = thoi gian phien that, khong cat 5 phut */
     ev_meta(meta, sizeof(meta), k, 0);
-    char line[240];
+    s_t_cap = SESS_T_MAX;
+    char line[300];
     snprintf(line, sizeof(line), "{\"eid\":\"e%08lx%08lx\",\"k\":\"%s\",\"ok\":0%s,\"ts\":%lld}\n",
              (unsigned long)esp_random(), (unsigned long)esp_random(), k, meta, (long long)now_epoch());
     xSemaphoreTake(s_evmx, portMAX_DELAY);
@@ -864,7 +875,7 @@ static void ev_meta(char *dst, size_t cap, const char *m, int hints)
         int64_t now = esp_timer_get_time() / 1000;
         int64_t t = now - s_sess_ms;
         if (t < 0) t = 0;
-        if (t > SESS_T_MAX) t = SESS_T_MAX;
+        if (t > s_t_cap) t = s_t_cap;
         s_sess_ms = now;
         n += (size_t)snprintf(dst + n, cap - n, ",\"s\":\"%s\",\"t\":%ld", s_sid, (long)t);
     }

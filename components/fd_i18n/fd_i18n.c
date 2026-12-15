@@ -65,3 +65,10 @@ const char *fd_i18n_feat(const char *id, const char *fallback)
     if (fallback && fallback[0]) return fallback;
     return id ? id : "";
 }
+
+const char *fd_i18n_feat_loc(const char *id, const char (*loc)[48], const char *fallback)
+{
+    fd_lang_t l = fd_i18n_get_lang();
+    if (loc && (unsigned)l < FD_LANG_COUNT && loc[l][0]) return loc[l];
+    return fd_i18n_feat(id, fallback);
+}

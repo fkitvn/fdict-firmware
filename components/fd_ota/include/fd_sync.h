@@ -112,7 +112,7 @@ void fd_sync_session_begin(const char *mod);
 void fd_sync_session_end(void);
 /* Phien Nhai: khong co tu, khong cham diem, khong doi tu da thuoc. Chi ghi lich su phien. */
 void fd_sync_event_shadow(void);
-/* Cung cach ghi voi Nhai lai. kind: shadow | balloon-pop | catch | true-false. */
+/* Cung cach ghi voi Nhai lai. kind = id tinh nang (shadow, balloon-pop, timer, assistant...). t toi da 6 gio. */
 void fd_sync_event_session(const char *kind);
 /* Thong ke: LUON goi server (gui outbox truoc). Khong Wi-Fi -> ERROR "no_wifi". */
 void fd_sync_stats_fetch(void);

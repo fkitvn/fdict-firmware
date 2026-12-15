@@ -81,6 +81,7 @@ void ui_splash_show(void);
 bool ui_splash_active(void);
 void ui_pin_wake_init(void);     /* scr_pin.c: doc co fd/pin_req luc khoi dong */
 bool ui_pin_wake_locked(void);   /* true = dang khoa sau khi thuc (chi cho man PIN) */
+void fd_ui_game_flush_session(void);   /* scr_game.c: ghi phien tinh nang dang mo vao outbox (truoc deep sleep) */
 void fd_sleep_enter(void);   /* fd_sleep.c: ngu sau. Nut bat ky, hoac cham man hinh hai lan. */
 void ui_quick_open(void);
 void ui_quick_close(bool anim);
