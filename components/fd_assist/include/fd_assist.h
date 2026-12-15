@@ -46,7 +46,7 @@ bool fd_assist_active(void);            /* phien dang mo (giu man hinh sang) */
 bool fd_assist_poll(int *kind, char *text, size_t cap);
 /* "name" "lang" (vi|en|fr) "mode" (manual|auto) "role" (tutor|friend|quiz) "err" "show_text" "setup_done" -> chuoi; false = khong co. */
 bool fd_assist_config(const char *key, char *out, size_t cap);
-/* 5.7.2: cache thiet lap. load/flush chi goi tu LVGL (hoac ctl). set chi sua RAM + co dirty, an toan tu VM. Ten luon FDict Ai. */
+/* 5.7.2: cache thiet lap. load/flush chi goi tu LVGL (hoac ctl). set chi sua RAM + co dirty, an toan tu VM. Ten luon FDict AI. */
 void fd_assist_prefs_load(void);
 void fd_assist_prefs_flush(void);
 bool fd_assist_config_set(const char *key, const char *val);

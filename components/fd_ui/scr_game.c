@@ -30,6 +30,7 @@
 #include "fd_audio.h"
 #include "fd_berry.h"
 #include "fd_display.h"
+#include "fd_feature.h"
 #include "fd_fonts.h"
 #include "fd_game.h"
 #include "fd_i18n.h"
@@ -97,7 +98,12 @@ static bool s_gate_pair;                /* 4.9.0: chua dang nhap -> cong Dang nh
 /* 4.9.0 tro choi Berry (goi type berry) */
 static bool s_berry_on;
 static bool s_sess_open;
-static char s_sess_mod[16];
+static char s_sess_mod[FD_FEAT_ID_LEN];
+/* 5.7.4: phien tu dong cho moi tinh nang (mo den khi thoat). Script tu mo phien (tro choi) thi bo phien tu dong. */
+#define AUTO_SESS_MIN_MS 10000
+static bool s_auto_sess;
+static uint32_t s_auto_t0;
+static char s_auto_id[FD_FEAT_ID_LEN];
 static fd_berry_word_t *s_bwords;       /* tro vao s_words, giu den khi VM dung */
 static lv_obj_t *s_bplay, *s_bo[FD_BERRY_OBJ_MAX], *s_bl[FD_BERRY_OBJ_MAX], *s_bs[FD_BERRY_OBJ_MAX];
 /* dung chung g_ui_berry_cur / g_ui_berry_tmp trong ui_widgets.c (PSRAM) */
@@ -386,17 +392,20 @@ static bool play_kind(const char *k)
     return k && (!strcmp(k, "balloon-pop") || !strcmp(k, "catch") || !strcmp(k, "true-false"));
 }
 
+static void del_berry_async(void *a);
+
 static void berry_cmd(const fd_berry_cmd_t *c)
 {
     switch (c->type) {
     case FD_BERRY_CMD_SESS_BEGIN:
-        if (!play_kind(c->arg)) break;
+        if (!play_kind(c->arg) && strcmp(c->arg, s_cur)) break;
+        s_auto_sess = false;
         fd_sync_session_begin(c->arg);
         strlcpy(s_sess_mod, c->arg, sizeof(s_sess_mod));
         s_sess_open = true;
         break;
     case FD_BERRY_CMD_EVENT:
-        if (play_kind(c->arg)) fd_sync_event_session(c->arg);
+        if (play_kind(c->arg) || !strcmp(c->arg, s_cur)) fd_sync_event_session(c->arg);
         break;
     case FD_BERRY_CMD_SESS_END:
         fd_sync_session_end();
@@ -405,6 +414,9 @@ static void berry_cmd(const fd_berry_cmd_t *c)
     case FD_BERRY_CMD_LEAVE:
         if (s_pkg.direct) lv_async_call(go_home_async, NULL);
         else if (s_pkg.plain) lv_async_call(go_menu_async, NULL);
+        break;
+    case FD_BERRY_CMD_REMOVE:   /* fd.remove(): thung rac trong script (tro ly...) -> hop thoai xoa nhu Bam gio */
+        lv_async_call(del_berry_async, NULL);
         break;
     default:
         break;
@@ -417,15 +429,31 @@ static void berry_drain(void)
     while (fd_berry_cmd_take(&c)) berry_cmd(&c);
 }
 
+/* Ghi phien dang mo (script tu mo hoac phien tu dong) vao outbox roi dong. Goi khi thoat tinh nang, hoac ngay truoc deep sleep. */
+static void sess_flush(void)
+{
+    if (s_sess_open && s_sess_mod[0]) {
+        fd_sync_event_session(s_sess_mod);
+        fd_sync_session_end();
+    }
+    s_sess_open = false;
+    if (s_auto_sess) {   /* ghi 1 phien = thoi gian mo tinh nang, bo qua lan mo qua ngan */
+        s_auto_sess = false;
+        if (lv_tick_elaps(s_auto_t0) >= AUTO_SESS_MIN_MS) fd_sync_event_session(s_auto_id);
+        fd_sync_session_end();
+    }
+}
+
+void fd_ui_game_flush_session(void)
+{
+    if (s_berry_on) sess_flush();
+}
+
 static void berry_stop(void)
 {
     if (s_berry_on) {
         berry_drain();
-        if (s_sess_open && play_kind(s_sess_mod)) {
-            fd_sync_event_session(s_sess_mod);
-            fd_sync_session_end();
-            s_sess_open = false;
-        }
+        sess_flush();
         fd_berry_stop();
         s_berry_on = false;
         fd_assist_disconnect();
@@ -518,7 +546,7 @@ static void mins_slider_cb(lv_event_t *e)
 static void start_async(void *a) { (void)a; if (s_body && (s_view == V_MENU || s_view == V_OVER || s_view == V_MSG || s_view == V_HOME)) start(); }
 static void begin_cb(lv_event_t *e) { (void)e; lv_async_call(start_async, NULL); }
 
-static const char *cur_name(void) { return fd_i18n_feat(s_pkg.id, s_pkg.name); }
+static const char *cur_name(void) { return fd_i18n_feat_loc(s_pkg.id, s_pkg.name_l, s_pkg.name); }
 
 /* 4.9.5: tuy chon Chieu / Toc do hien khi tro choi dung den (Hung tu dung san, goi catch; goi Berry neu script
  * goi fd.opt("dir") / fd.opt("spd")). */
@@ -1253,6 +1281,12 @@ static void show_berry(void)
         return;
     }
     s_berry_on = true;
+    strlcpy(s_auto_id, s_cur, sizeof(s_auto_id));
+    s_auto_sess = s_auto_id[0] != 0;
+    if (s_auto_sess) {
+        s_auto_t0 = lv_tick_get();
+        fd_sync_session_begin(s_auto_id);
+    }
     fd_berry_misc_t m = {.score = 0, .lives = -1, .level = 0};
     berry_hud(&m);
     s_timer = lv_timer_create(berry_tick_cb, GM_TICK_MS, NULL);
@@ -1485,13 +1519,13 @@ static void grid_build(void)
         if (mine) {
             snprintf(nm, sizeof(nm), _("GAME_DL_PCT"), st.pct);
         } else if (inst) {
-            strlcpy(nm, fd_i18n_feat(g->id, g->name), sizeof(nm));
+            strlcpy(nm, fd_i18n_feat_loc(g->id, g->name_l, g->name), sizeof(nm));
         } else if (!g->supported) {
             snprintf(nm, sizeof(nm), _("GAME_NEED_FW"), g->min_fw[0] ? g->min_fw : "?");
         } else if (gs == G_OLD) {
             strlcpy(nm, _("GAME_NEED_UPDATE"), sizeof(nm));   /* 4.9.3: ban cu = mo + Can cap nhat, cham de tai */
         } else {
-            strlcpy(nm, fd_i18n_feat(g->id, g->name), sizeof(nm));
+            strlcpy(nm, fd_i18n_feat_loc(g->id, g->name_l, g->name), sizeof(nm));
         }
         lv_obj_t *l = tile(s_grid, tw, game_icon(g->icon), nm, !inst, i);
         if (mine) s_dl_lbl = l;
@@ -1503,7 +1537,7 @@ static void grid_build(void)
         if (listed) continue;
         const fd_game_cfg_t *c = &s_inst[k];
         char nm[64];
-        if (c->runnable) strlcpy(nm, fd_i18n_feat(c->id, c->name), sizeof(nm));
+        if (c->runnable) strlcpy(nm, fd_i18n_feat_loc(c->id, c->name_l, c->name), sizeof(nm));
         else snprintf(nm, sizeof(nm), _("GAME_NEED_FW"), c->min_fw[0] ? c->min_fw : "?");
         tile(s_grid, tw, game_icon(c->icon), nm, !c->runnable, GT_INST - k);
     }
@@ -1773,10 +1807,8 @@ static void del_ok_cb(lv_event_t *e)
     lv_async_call(del_do_async, NULL);
 }
 
-static void del_cb(lv_event_t *e)
+static void del_open(void)
 {
-    (void)e;
-    if (s_dlg || s_view != V_MENU || !s_have_pkg) return;
     s_dlg = ui_dialog_open();
     s_del_dlg = true;
     lv_obj_t *box = ui_dialog_box(s_dlg);
@@ -1784,6 +1816,20 @@ static void del_cb(lv_event_t *e)
     lv_obj_t *r = ui_dialog_btns(box);
     ui_dialog_btn(r, _("CANCEL"), true, del_cancel_cb, NULL);   /* mac dinh = Huy */
     ui_dialog_btn(r, _("GAME_DEL_OK"), false, del_ok_cb, NULL);
+}
+
+static void del_cb(lv_event_t *e)
+{
+    (void)e;
+    if (s_dlg || s_view != V_MENU || !s_have_pkg) return;
+    del_open();
+}
+
+static void del_berry_async(void *a)
+{
+    (void)a;
+    if (s_dlg || s_view != V_BERRY || !s_have_pkg || !s_cur[0]) return;
+    del_open();
 }
 
 static void show_home(void)

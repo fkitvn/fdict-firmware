@@ -57,7 +57,7 @@ bool fd_ui_devmode_get(void);
  * Goi trong task LVGL (dang giu lock). */
 void fd_ui_toast(const char *text);
 /* Thiet lap Tro ly AI (NVS fd/ai_*; scr_assistant_setup.c, man cau hinh duy nhat). Doc tu cache RAM nen goi duoc tu task khac
- * sau khi man Tro ly da mo. Lan goi dau (chua doc NVS) phai o task LVGL. Ten: mac dinh FDict Ai;
+ * sau khi man Tro ly da mo. Lan goi dau (chua doc NVS) phai o task LVGL. Ten: mac dinh FDict AI;
  * lang: vi | en | fr (vi); mode: auto | manual (auto); role: tutor | friend | quiz (tutor). */
 bool fd_assist_setup_done(void);
 void fd_assist_setup_get_name(char *out, size_t cap);

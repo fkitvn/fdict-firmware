@@ -495,7 +495,7 @@ static struct {
 static void prefs_defaults(void)
 {
     memset(&s_prefs, 0, sizeof(s_prefs));
-    strlcpy(s_prefs.name, "FDict Ai", sizeof(s_prefs.name));
+    strlcpy(s_prefs.name, "FDict AI", sizeof(s_prefs.name));
     strlcpy(s_prefs.lang, "vi", sizeof(s_prefs.lang));
     strlcpy(s_prefs.mode, "auto", sizeof(s_prefs.mode));
     strlcpy(s_prefs.role, "tutor", sizeof(s_prefs.role));
@@ -524,7 +524,7 @@ static void prefs_from_nvs(void)
         nvs_close(h);
     }
     utf8_trunc(s_prefs.name, PREF_NAME_CHARS);
-    /* Ten luon FDict Ai: bo qua ai_name da luu, ghi de NVS neu khac. */
+    /* Ten luon FDict AI: bo qua ai_name da luu, ghi de NVS neu khac. */
     if (strcmp(old_name, s_prefs.name) != 0) {
         if (nvs_open(PREF_NS, NVS_READWRITE, &h) == ESP_OK) {
             (void)nvs_set_str(h, "ai_name", s_prefs.name);

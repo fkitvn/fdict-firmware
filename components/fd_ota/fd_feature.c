@@ -232,12 +232,25 @@ static void icon_cpy(char *out, const char *in)
     out[n] = 0;
 }
 
+/* 5.7.4: doc i18n.<vi|en|fr>.name cua mot muc danh sach. */
+static void parse_i18n_names(const cJSON *it, char out[3][FD_FEAT_NAME_LEN])
+{
+    static const char *const L[3] = {"vi", "en", "fr"};
+    for (int i = 0; i < 3; i++) out[i][0] = 0;
+    const cJSON *i18n = cJSON_GetObjectItemCaseSensitive(it, "i18n");
+    if (!cJSON_IsObject(i18n)) return;
+    for (int i = 0; i < 3; i++) {
+        const cJSON *o = cJSON_GetObjectItemCaseSensitive(i18n, L[i]);
+        if (cJSON_IsObject(o)) ucpy(out[i], FD_FEAT_NAME_LEN, jstr(o, "name"));
+    }
+}
+
 static bool entry_eq(const fd_feature_entry_t *a, const fd_feature_entry_t *b)
 {
     return !strcmp(a->id, b->id) && !strcmp(a->name, b->name) && !strcmp(a->version, b->version) &&
            !strcmp(a->min_fw, b->min_fw) && !strcmp(a->sha256, b->sha256) && !strcmp(a->path, b->path) &&
            !strcmp(a->type, b->type) && !strcmp(a->icon, b->icon) && a->size == b->size &&
-           a->supported == b->supported;
+           a->supported == b->supported && !memcmp(a->name_l, b->name_l, sizeof(a->name_l));
 }
 
 static int parse_list(const char *buf, size_t len, fd_feature_entry_t *tmp, int cap)
@@ -262,6 +275,7 @@ static int parse_list(const char *buf, size_t len, fd_feature_entry_t *tmp, int 
             ucpy(cand.path, sizeof(cand.path), path);
             ucpy(cand.type, sizeof(cand.type), jstr(it, "type"));
             icon_cpy(cand.icon, jstr(it, "icon"));
+            parse_i18n_names(it, cand.name_l);
             for (int k = 0; k < 64; k++) cand.sha256[k] = (char)((sha[k] >= 'A' && sha[k] <= 'F') ? sha[k] + 32 : sha[k]);
             cand.sha256[64] = 0;
             cand.size = jint(it, "size");
@@ -344,13 +358,11 @@ void fd_feature_load_cache(void)
         size_t len = 0;
         char *buf = read_all(LIST_CACHE, LIST_MAX, &len);
         if (buf) {
-            fd_feature_entry_t tmp[FD_FEAT_LIST_MAX];
-            memset(tmp, 0, sizeof(tmp));
-            int n = parse_list(buf, len, tmp, FD_FEAT_LIST_MAX);
+            memset(s_list, 0, sizeof(s_list));
+            int n = parse_list(buf, len, s_list, FD_FEAT_LIST_MAX);
             free(buf);
             if (n >= 0) {
                 s_n = n;
-                if (n > 0) memcpy(s_list, tmp, sizeof(tmp[0]) * (size_t)n);
                 s_have_list = true;
             }
         }
@@ -393,10 +405,11 @@ int fd_feature_list(fd_feature_entry_t *out, int cap)
 bool fd_feature_apply_sync(const char *buf, size_t len)
 {
     if (!buf || len == 0 || len > LIST_MAX) return false;
-    fd_feature_entry_t tmp[FD_FEAT_LIST_MAX];
-    memset(tmp, 0, sizeof(tmp));
+    fd_feature_entry_t *tmp = heap_caps_calloc(FD_FEAT_LIST_MAX, sizeof(fd_feature_entry_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (!tmp) tmp = calloc(FD_FEAT_LIST_MAX, sizeof(fd_feature_entry_t));
+    if (!tmp) return false;
     int n = parse_list(buf, len, tmp, FD_FEAT_LIST_MAX);
-    if (n < 0) return false;
+    if (n < 0) { free(tmp); return false; }
     ensure_mx();
     xSemaphoreTake(s_mx, portMAX_DELAY);
     unlink(LIST_TMP);
@@ -419,6 +432,7 @@ bool fd_feature_apply_sync(const char *buf, size_t len)
         s_st.list_seq++;
         taskEXIT_CRITICAL(&s_mux);
     }
+    free(tmp);
     return ok;
 }
 

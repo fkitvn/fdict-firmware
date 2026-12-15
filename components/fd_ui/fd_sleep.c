@@ -52,6 +52,7 @@ static void touch_prepare_wake(void)
 
 void fd_sleep_enter(void)
 {
+    fd_ui_game_flush_session();   /* deep sleep = mat RAM: ghi phien Bam gio, FDict AI... dang mo vao outbox truoc */
     fd_ota_selftest_wait(60000);   /* deep sleep = khoi dong lai: dang PENDING_VERIFY se bi bootloader rollback */
     esp_err_t e = esp_wifi_stop();   /* loi neu WiFi chua khoi dong -> bo qua */
     ESP_LOGI(TAG, "wifi stop: %s", esp_err_to_name(e));

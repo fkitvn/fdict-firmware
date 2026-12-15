@@ -34,6 +34,7 @@ extern "C" {
 typedef struct {
     char id[FD_GAME_ID_LEN];
     char name[FD_GAME_NAME_LEN];
+    char name_l[3][FD_GAME_NAME_LEN];   /* 5.7.4: i18n.<vi|en|fr>.name, rong = khong co */
     char version[FD_GAME_VER_LEN];
     char min_fw[FD_GAME_VER_LEN];
     char sha256[65];
@@ -48,6 +49,7 @@ typedef struct {
 typedef struct {
     char id[FD_GAME_ID_LEN];
     char name[FD_GAME_NAME_LEN];
+    char name_l[3][FD_GAME_NAME_LEN];   /* 5.7.4: i18n.<vi|en|fr>.name, rong = khong co */
     char version[FD_GAME_VER_LEN];
     char min_fw[FD_GAME_VER_LEN];
     bool runnable;   /* firmware dang chay >= min_fw */

@@ -5,9 +5,13 @@ Build ID (màn _Thông tin_) = 10 ký tự hex đầu (chữ thường) SHA256 c
 
 <!-- Quy ước ghi chú phát hành: một hai câu ngắn, tiếng Việt có dấu, không dùng ký tự đặc biệt như ngoặc kép, gạch chéo, hai chấm, chấm phẩy, gạch nối. -->
 
-## [5.7.4] - 2026-12-08
+## [5.7.4] - 2026-12-15
 
 - Tên phiên bản đổi thành FDict.
+- Mọi tính năng tải về đều ghi lại phiên học và gửi lên trong cùng lần đồng bộ.
+- FDict AI có nút gỡ bỏ giống Bấm giờ.
+- Tên các tính năng tải về hiện theo ngôn ngữ máy từ gói tính năng.
+- Vuốt để quay lại và phân biệt chạm với vuốt dùng chung cho mọi màn hình và mọi tính năng tải về.
 
 ## [5.7.3] - 2026-12-08
 

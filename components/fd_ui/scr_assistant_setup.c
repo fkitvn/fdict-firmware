@@ -3,7 +3,7 @@
  * ngon ngu tra loi (Tieng Viet | English | Francais), che do hoi thoai (Lien tuc = auto | Nhan giu = manual), vai tro
  * (Gia su | Tro chuyen | Hoi bai); [Bat dau] luu NVS roi vao man Tro ly AI. fd_assist doc lai NVS khi ket noi va gui
  * {"assistant":{name,lang,mode,role}} trong WebSocket hello cho xiaozhi-esp32-server.
- * NVS (namespace fd): ai_setup_done u8, ai_name str (mac dinh "FDict Ai"), ai_lang vi|en|fr (vi),
+ * NVS (namespace fd): ai_setup_done u8, ai_name str (mac dinh "FDict AI"), ai_lang vi|en|fr (vi),
  * ai_mode auto|manual (auto), ai_role tutor|friend|quiz (tutor), ai_show_text u8 0|1 (0: chi hien mat + mieng, khong chu; 1: them
  * STT + cau tra loi o day man).
  * Nut cung: Nut 1 = ten, Nut 2 = ngon ngu, Nut 3 = che do (giu Nut 3 = vai tro), Nut 4 = Bat dau (giu Nut 4 = bat / tat Hien chu). Vuot mep / giu Nut 1 =
@@ -23,7 +23,7 @@
 #define K_MODE     "ai_mode"
 #define K_ROLE     "ai_role"
 #define K_TEXT     "ai_show_text"
-#define DEF_NAME   "FDict Ai"
+#define DEF_NAME   "FDict AI"
 #define DEF_LANG   "vi"
 #define DEF_MODE   "auto"
 #define DEF_ROLE   "tutor"

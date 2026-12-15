@@ -18,6 +18,9 @@ void fd_i18n_set_lang(fd_lang_t lang);
 const char *fd_i18n_lang_name(fd_lang_t lang);
 /* Ten tinh nang theo ngon ngu may. Khong co ban dich thi dung ten trong goi. */
 const char *fd_i18n_feat(const char *id, const char *fallback);
+/* 5.7.4: ten tinh nang theo ngon ngu may. Uu tien ten i18n trong manifest (loc[FD_LANG_*]),
+ * roi ban dich san trong firmware (FEAT_*), cuoi cung ten trong goi. loc co the NULL. */
+const char *fd_i18n_feat_loc(const char *id, const char (*loc)[48], const char *fallback);
 
 #ifdef __cplusplus
 }
