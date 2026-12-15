@@ -573,7 +573,7 @@ bool fd_assist_config_set(const char *key, const char *val)
 {
     if (!key || !s_prefs.ready) return false;
     if (!val) val = "";
-    if (!strcmp(key, "name")) return true;   /* ten luon FDict Ai, bo qua gia tri luu */
+    if (!strcmp(key, "name")) return true;   /* ten luon FDict AI, bo qua gia tri luu */
     if (!strcmp(key, "lang")) {
         if (!in_list(val, PREF_LANGS, 3)) return false;
         if (strcmp(s_prefs.lang, val) != 0) { strlcpy(s_prefs.lang, val, sizeof(s_prefs.lang)); s_prefs.dirty = true; }

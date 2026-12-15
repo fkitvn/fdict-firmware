@@ -44,8 +44,8 @@ static const int8_t ORDER[] = {-1, R_CHIP, R_DEVID, R_LCD,
                                -3, R_FLASH, R_LITTLEFS, R_RAM, R_PSRAM,
                                -4, R_IP, R_MAC, R_OTA};
 static lv_obj_t *s_val[R_COUNT];
-/* Hien thi FD_FW_NAME (vd "dev-FDict - x.y.z" tren nhanh dev). Chi doi cach hien thi: PROJECT_VER va fw_version gui may chu
-   van la "FDict One - x.y.z" (dinh dang OTA, KHONG doi). */
+/* Hien thi FD_FW_NAME (vd "dev-FDict - x.y.z" tren nhanh dev). Chi doi cach hien thi. Tu 5.7.4 PROJECT_VER va fw_version gui may chu
+   la "FDict - x.y.z"; neu FD_FW_NAME cu (den 5.7.3) con "FDict One - " thi doi tien to khi hien thi. */
 static const char *fw_display(void)
 {
     static char buf[40];

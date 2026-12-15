@@ -94,7 +94,7 @@ static long ver_num(const char *s)
     return (long)a * 1000000L + (long)b * 1000L + (long)c;
 }
 
-/* phien ban firmware dang chay: "FDict One - 4.8.0[-dev]" -> 4.8.0 */
+/* phien ban firmware dang chay: "FDict - 5.7.4" hoac "dev-FDict - 5.7.4" (ban cu: "FDict One - 4.8.0") -> x.y.z */
 static long fw_num(void)
 {
     const char *v = esp_app_get_description()->version;

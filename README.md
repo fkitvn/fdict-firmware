@@ -224,10 +224,10 @@ OTA chỉ cập nhật **ứng dụng** (file `fdict-firmware-v<ver>-<build>-app
 
 1. Thiết bị đã ghép, có Wi-Fi và đã đồng bộ giờ sẽ định kỳ gọi `GET {base}/api/ota/check` với các tham số `hw`, `channel`, `fw_version`, `build_id`, `device_id`, `battery`, `rssi`.
 2. Máy chủ trả JSON. Nếu `update` là `false`, thiết bị coi là bản mới nhất (`check_again_s` là chu kỳ kiểm tra lại, tuỳ chọn). Nếu `update` là `true`, cần các trường `release_id`, `fw_version`, `sha256`, `size`, `url` (HTTPS). Các trường tuỳ chọn: `build_id`, `notes_vi`, `mandatory`, `min_battery`.
-3. Thiết bị **không tự so sánh số phiên bản**: máy chủ quyết định có bản mới hay không. Sau khi tải, thiết bị kiểm tra SHA256 của ảnh khớp `sha256`, và phiên bản trong ảnh (bắt đầu bằng `FDict One - `) khớp `fw_version`.
+3. Thiết bị **không tự so sánh số phiên bản**: máy chủ quyết định có bản mới hay không. Sau khi tải, thiết bị kiểm tra SHA256 của ảnh khớp `sha256`, và phiên bản trong ảnh (bắt đầu bằng `FDict - `, hoặc `FDict One - ` với bản đến 5.7.3) khớp `fw_version`.
 4. Thiết bị ghi vào slot OTA còn lại rồi khởi động lại. Bản mới tự kiểm tra (màn hình, bộ nhớ, Wi-Fi), lỗi thì rollback. Trạng thái được báo về `POST {base}/api/ota/report`.
 
-Phiên bản firmware là `PROJECT_VER` trong `CMakeLists.txt` gốc (ví dụ `FDict One - 1.1.8`).
+Phiên bản firmware là `PROJECT_VER` trong `CMakeLists.txt` gốc (ví dụ `FDict - 5.7.4`).
 
 ### Nạp firmware qua USB từ trình duyệt
 
@@ -262,7 +262,7 @@ URL production **không commit** vào repo. Khi build CI, script sinh overlay t�
 
 ### Cắt một bản mới
 
-1. Tăng `PROJECT_VER` trong `CMakeLists.txt` gốc, ví dụ `FDict One - 1.1.9`. Mỗi bản phải có phiên bản mới.
+1. Tăng `PROJECT_VER` trong `CMakeLists.txt` gốc, ví dụ `FDict - 5.7.5`. Mỗi bản phải có phiên bản mới.
 2. Thêm mục `## [1.0.3] - YYYY-MM-DD` **ở đầu** `CHANGELOG.md`, ghi thay đổi bằng tiếng Việt. Nội dung mục này thành ghi chú bản phát hành (tối đa 500 ký tự).
 3. Merge hoặc push lên `prod`.
 
