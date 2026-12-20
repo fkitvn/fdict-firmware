@@ -370,6 +370,25 @@ static const char *err_text(const char *code)
     if (!strcmp(code, "off")) return T3("FDict AI \u0111ang t\u1eaft", "FDict AI is off", "FDict AI est \u00e9teint");
     if (!strcmp(code, "lost")) return TT("M\u1ea5t k\u1ebft n\u1ed1i", "Connection lost");
     if (!strcmp(code, "timeout")) return TT("H\u1ebft th\u1eddi gian ch\u1edd", "Timed out");
+    if (!strncmp(code, "quota", 5) && (code[5] == 0 || code[5] == ':')) {
+        static char qb[192];
+        int sec = code[5] == ':' ? atoi(code + 6) : 0;
+        const char *base = T3("B\u1ea1n \u0111\u00e3 \u0111\u1ea1t t\u1edbi gi\u1edbi h\u1ea1n s\u1eed d\u1ee5ng AI c\u1ee7a Google AI Studio",
+                              "You have reached your Google AI Studio usage limit",
+                              "Vous avez atteint votre limite d'utilisation de Google AI Studio");
+        if (sec <= 0) {
+            snprintf(qb, sizeof(qb), "%s. %s", base,
+                     T3("Th\u1eed l\u1ea1i v\u00e0o th\u1eddi \u0111i\u1ec3m kh\u00e1c", "Try again later", "R\u00e9essayez plus tard"));
+            return qb;
+        }
+        int v = sec, unit = 0;   /* 0 giay, 1 phut, 2 gio */
+        if (sec >= 3600) { v = (sec + 3599) / 3600; unit = 2; }
+        else if (sec >= 60) { v = (sec + 59) / 60; unit = 1; }
+        const char *u = unit == 2 ? T3("gi\u1edd", "hours", "heures") : unit == 1 ? T3("ph\u00fat", "minutes", "minutes")
+                                                                              : T3("gi\u00e2y", "seconds", "secondes");
+        snprintf(qb, sizeof(qb), "%s. %s %d %s", base, T3("Th\u1eed l\u1ea1i sau", "Try again in", "R\u00e9essayez dans"), v, u);
+        return qb;
+    }
     return code;
 }
 

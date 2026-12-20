@@ -9,6 +9,10 @@ Build ID (màn _Thông tin_) = 10 ký tự hex đầu (chữ thường) SHA256 c
 
 - Gói tính năng vẽ được mã QR và đọc được địa chỉ trang web.
 - FDict AI báo khi tài khoản chưa có khóa Gemini.
+- FDict AI nói chuyện trực tiếp với Gemini bằng khóa của tài khoản.
+- FDict AI gọi được các công cụ tra cứu dữ liệu học của tài khoản.
+- FDict AI báo rõ khi tài khoản đạt giới hạn sử dụng và thời gian cần chờ nếu có.
+- Sửa lỗi kết nối bảo mật tới máy chủ dùng chứng chỉ ký chéo.
 
 ## [5.7.4] - 2026-12-15
 

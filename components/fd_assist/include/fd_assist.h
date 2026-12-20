@@ -1,8 +1,7 @@
 #pragma once
-/* 5.7.0 Tro ly AI: mot phien hoi dap giong noi voi xiaozhi-esp32-server (giao thuc WebSocket v1).
- * Ket noi (URL, token, device_id, client_id) lay tu may chu FDict: POST /api/study/ai/config (token thiet bi). Ten, ngon ngu,
- * che do, vai tro la thiet lap tren may (NVS fd/ai_*, scr_assistant_setup.c), gui kem trong WebSocket hello: {"assistant":{...}}.
- * Nguoi dung khong ghep ma 6 so cua xiaozhi: may chu FDict tu cap token + danh tinh thiet bi.
+/* 5.7.0 Tro ly AI: mot phien hoi dap giong noi. Tu ban nay may goi thang Gemini Live.
+ * Key ca nhan va prompt lay tu may chu FDict: POST /api/study/ai/config (token thiet bi, protocol gemini_live).
+ * Ten, ngon ngu, che do, vai tro la thiet lap tren may (NVS fd/ai_*).
  * Moi ham deu an toan goi tu bat ky task nao (ke ca may ao Berry stack PSRAM): chi dat co / day hang doi / doc bien,
  * KHONG cham flash, NVS, LVGL (chi task fd_ai_ctl doc NVS fd/ai_* mot lan luc ket noi). Mang, am thanh, Opus chay trong task rieng cua fd_assist. */
 #include <stdbool.h>
