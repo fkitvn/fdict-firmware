@@ -51,8 +51,10 @@
  *     fd.ai_abort() cat cau tra loi | fd.ai_text(chu) hoi bang chu | fd.ai_level() muc mic 0..100
  *     fd.ai_state(): 0 tat, 1 dang ket noi, 2 san sang, 3 dang nghe, 4 dang nghi, 5 dang noi, 6 loi
  *     fd.ai_poll() -> [loai, chu] | nil: 1 nguoi dung noi, 2 tro ly noi, 3 cam xuc, 4 ma loi, 5 thong bao
- *     fd.ai_config(k): "name" "lang" (vi|en|fr) "mode" (manual|auto) "err" (wifi pair off cfg net server auth lost audio mem)
- *       "ui" ngon ngu giao dien may. Chi dat co / hang doi: khong flash, NVS, LVGL trong task may ao.
+ *     fd.ai_config(k): "name" "lang" (vi|en|fr) "mode" (manual|auto) "err" (wifi pair off cfg net server auth lost audio mem need_key)
+ *       "ui" ngon ngu giao dien may. "web" URL goc web-app. "qr" = "1" neu firmware ve duoc QR.
+ *       Chi dat co / hang doi: khong flash, NVS, LVGL trong task may ao.
+ *     fd.qrcode(x, y, px, url) ve QR | fd.qr_hide() an QR.
  * Gioi han: bo nho 512 KB (PSRAM), moi lan goi ham script toi da FD_BERRY_FRAME_MS (init FD_BERRY_INIT_MS), qua han
  * -> loi timeout, tro choi dung lai va bao loi. Khong file, mang, os, sys. */
 #include <stdbool.h>
@@ -175,6 +177,10 @@ typedef struct {
     fd_berry_burst_t burst[FD_BERRY_BURST_Q];
     bool bg_dirty;              /* 5.7.2 fd.bg */
     int32_t bg_color;
+    bool qr_dirty;              /* fd.qrcode */
+    bool qr_vis;
+    int16_t qr_x, qr_y, qr_px;
+    char qr_url[96];
 } fd_berry_misc_t;
 
 typedef enum { FD_BERRY_EV_BUTTON = 1, FD_BERRY_EV_TAP, FD_BERRY_EV_BACK, FD_BERRY_EV_DRAG, FD_BERRY_EV_HOLD, FD_BERRY_EV_SWIPE, FD_BERRY_EV_PAN } fd_berry_ev_t;

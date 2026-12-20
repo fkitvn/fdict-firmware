@@ -1083,10 +1083,37 @@ static int f_ai_config(bvm *vm)
         be_pushbool(vm, a && a->config_set && a->config_set(args(vm, 1), args(vm, 2)));
         be_return(vm);
     }
-    char t[48];
+    char t[96];
     if (!a || !a->config || !a->config(args(vm, 1), t, sizeof(t))) be_return_nil(vm);
     be_pushstring(vm, t);
     be_return(vm);
+}
+
+/* fd.qrcode(x, y, px, url) | fd.qr_hide() — QR do task LVGL ve luc sync */
+static int f_qrcode(bvm *vm)
+{
+    int x = argi(vm, 1, 0), y = argi(vm, 2, 0), px = argi(vm, 3, 72);
+    const char *url = be_top(vm) >= 4 ? be_tostring(vm, 4) : "";
+    LOCK();
+    s_misc.qr_x = (int16_t)clampv(x, -1000, 2000);
+    s_misc.qr_y = (int16_t)clampv(y, -1000, 2000);
+    s_misc.qr_px = (int16_t)clampv(px, 40, 160);
+    strlcpy(s_misc.qr_url, url ? url : "", sizeof(s_misc.qr_url));
+    s_misc.qr_vis = s_misc.qr_url[0] != 0;
+    s_misc.qr_dirty = true;
+    UNLOCK();
+    be_return_nil(vm);
+}
+
+static int f_qr_hide(bvm *vm)
+{
+    (void)vm;
+    LOCK();
+    s_misc.qr_vis = false;
+    s_misc.qr_url[0] = 0;
+    s_misc.qr_dirty = true;
+    UNLOCK();
+    be_return_nil(vm);
 }
 
 /* fd.bg(mau) — nen vung choi, task LVGL ap dung luc sync */
@@ -1116,6 +1143,7 @@ static void reg_module(bvm *vm)
         {"ai_connect", f_ai_connect}, {"ai_disconnect", f_ai_disconnect}, {"ai_listen", f_ai_listen},
         {"ai_abort", f_ai_abort}, {"ai_text", f_ai_text}, {"ai_state", f_ai_state}, {"ai_level", f_ai_level},
         {"ai_poll", f_ai_poll}, {"ai_config", f_ai_config}, {"bg", f_bg},
+        {"qrcode", f_qrcode}, {"qr_hide", f_qr_hide},
     };
     be_newmodule(vm);
     for (size_t i = 0; i < sizeof(F) / sizeof(F[0]); i++) {
@@ -1446,6 +1474,7 @@ uint64_t fd_berry_sync(fd_berry_obj_t *out, fd_berry_misc_t *misc)
     if (misc) *misc = s_misc;
     s_misc.hud_dirty = false;
     s_misc.bg_dirty = false;
+    s_misc.qr_dirty = false;
     s_misc.sound = -1;
     s_misc.say[0] = 0;
     s_misc.nburst = 0;

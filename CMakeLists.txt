@@ -5,7 +5,7 @@ cmake_minimum_required(VERSION 3.16)
 # Ten firmware = app version (esp_app_desc.version, char[32]): "FDict - x.y.z" (tu 5.7.4). Ban den 5.7.3 dung "FDict One - x.y.z".
 # CHI phat hanh "FDict - " khi ban cau noi 5.7.3 (nhan ca hai tien to) da phat hanh va con published: may chu chi moi may >= 5.7.3 len anh "FDict - ".
 # Build ID = 10 ky tu hex dau (chu thuong) cua SHA256 file ELF (vd 3fa9c01b7e).
-set(PROJECT_VER "FDict - 5.7.4")
+set(PROJECT_VER "FDict - 5.7.5")
 # Tien to theo nhanh git (tu dong, KHONG sua tay): nhanh dung "dev" -> "dev-FDict - x.y.z";
 # moi nhanh/trang thai khac (prod, detached HEAD, CI tren prod, khong co git) -> giu nguyen.
 # Nhanh: git rev-parse --abbrev-ref HEAD; neu detached ("HEAD") / loi -> env GITHUB_REF_NAME, roi CI_COMMIT_BRANCH.

@@ -639,7 +639,7 @@ static bool fetch_cfg(void)
     char reason[16];
     jcopy(j, "reason", reason, sizeof(reason), "off");
     cJSON_Delete(j);
-    if (!en) { fail(!strcmp(reason, "disabled") ? "off" : "cfg"); return false; }
+    if (!en) { fail(!strcmp(reason, "disabled") ? "off" : !strcmp(reason, "need_key") ? "need_key" : "cfg"); return false; }
     if (strncmp(s_cfg.ws_url, "ws://", 5) && strncmp(s_cfg.ws_url, "wss://", 6)) { fail("cfg"); return false; }
     if (!s_cfg.device[0] || !s_cfg.client[0]) { fail("cfg"); return false; }
     s_auto = !strcmp(s_cfg.mode, "auto");

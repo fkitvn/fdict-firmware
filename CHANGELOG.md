@@ -5,6 +5,11 @@ Build ID (màn _Thông tin_) = 10 ký tự hex đầu (chữ thường) SHA256 c
 
 <!-- Quy ước ghi chú phát hành: một hai câu ngắn, tiếng Việt có dấu, không dùng ký tự đặc biệt như ngoặc kép, gạch chéo, hai chấm, chấm phẩy, gạch nối. -->
 
+## [5.7.5] - 2026-12-20
+
+- Gói tính năng vẽ được mã QR và đọc được địa chỉ trang web.
+- FDict AI báo khi tài khoản chưa có khóa Gemini.
+
 ## [5.7.4] - 2026-12-15
 
 - Tên phiên bản đổi thành FDict.
