@@ -5,6 +5,7 @@
  * Moi ham deu an toan goi tu bat ky task nao (ke ca may ao Berry stack PSRAM): chi dat co / day hang doi / doc bien,
  * KHONG cham flash, NVS, LVGL (chi task fd_ai_ctl doc NVS fd/ai_* mot lan luc ket noi). Mang, am thanh, Opus chay trong task rieng cua fd_assist. */
 #include <stdbool.h>
+#include <stdint.h>
 #include <stddef.h>
 
 #ifdef __cplusplus
@@ -41,6 +42,7 @@ bool fd_assist_text(const char *text);  /* hoi bang chu (khong qua mic) */
 fd_ai_state_t fd_assist_state(void);
 int fd_assist_level(void);              /* muc mic 0..100 */
 bool fd_assist_active(void);            /* phien dang mo (giu man hinh sang) */
+int64_t fd_assist_talk_ms(void);        /* 5.7.6: moc ms (esp_timer) lan cuoi nguoi dung noi / gui chu / bat dau nghe thu cong */
 /* Lay mot su kien (FIFO). text: UTF-8 da loc ky tu font Noto khong ve duoc. */
 bool fd_assist_poll(int *kind, char *text, size_t cap);
 /* "name" "lang" (vi|en|fr) "mode" (manual|auto) "role" (tutor|friend|quiz) "err" "show_text" "setup_done" -> chuoi; false = khong co. */

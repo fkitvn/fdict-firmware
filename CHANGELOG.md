@@ -5,6 +5,11 @@ Build ID (màn _Thông tin_) = 10 ký tự hex đầu (chữ thường) SHA256 c
 
 <!-- Quy ước ghi chú phát hành: một hai câu ngắn, tiếng Việt có dấu, không dùng ký tự đặc biệt như ngoặc kép, gạch chéo, hai chấm, chấm phẩy, gạch nối. -->
 
+## [5.7.6] - 2026-12-22
+
+- Màn hình tính năng tải về tự tắt sau thời gian chờ như các màn hình khác, trừ khi tính năng yêu cầu giữ sáng.
+- FDict AI tự đóng phiên sau khoảng 90 giây không hoạt động hoặc khi màn hình tắt để tiết kiệm pin.
+
 ## [5.7.5] - 2026-12-20
 
 - Gói tính năng vẽ được mã QR và đọc được địa chỉ trang web.

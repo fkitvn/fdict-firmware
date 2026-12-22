@@ -92,6 +92,7 @@ static portMUX_TYPE s_mux = portMUX_INITIALIZER_UNLOCKED;
 
 static volatile int s_state = FD_AI_OFF;
 static volatile bool s_active;          /* co task ctl dang song */
+static volatile int64_t s_talk_ms;      /* 5.7.6: lan cuoi co hoi thoai (nguoi dung noi / gui chu / bat dau nghe) */
 static volatile bool s_mic;             /* codec: dang gui mic */
 static volatile bool s_accept;          /* nhan goi am thanh tai xuong */
 static volatile bool s_dl_flush;        /* codec: bo goi cu + xa vong phat */
@@ -199,6 +200,7 @@ static void ev_push(int kind, const char *text)
     char tmp[FD_AI_TEXT_MAX];
     clean_text(text, tmp, sizeof(tmp));
     if (kind != FD_AI_EV_ERR && !tmp[0]) return;
+    if (kind == FD_AI_EV_STT) s_talk_ms = now_ms();   /* 5.7.6: nguoi dung dang noi */
     xSemaphoreTake(s_ev_mx, portMAX_DELAY);
     if (s_ev_n == EV_MAX) { s_ev_head = (s_ev_head + 1) % EV_MAX; s_ev_n--; }   /* day: bo cu nhat */
     ev_t *e = &s_ev[(s_ev_head + s_ev_n) % EV_MAX];
@@ -1137,6 +1139,7 @@ static void listen_on(void)
     if (s_state == FD_AI_SPEAKING || s_state == FD_AI_THINKING) dl_flush();
     s_tts_done = false;
     ESP_LOGI(TAG, "listen start t=%lld mode=%s", (long long)now_ms(), s_auto ? "auto" : "manual");
+    if (!s_auto) s_talk_ms = now_ms();   /* 5.7.6: nhan de noi (auto tu nghe lai nen khong tinh) */
     send_activity(true);
     tr_reset();
     s_listen_at = now_ms();
@@ -1392,7 +1395,7 @@ static void ctl_task(void *arg)
                     cJSON *rt = j ? cJSON_AddObjectToObject(j, "realtimeInput") : NULL;
                     if (rt) cJSON_AddStringToObject(rt, "text", c.text);
                     char *s = j ? cJSON_PrintUnformatted(j) : NULL;
-                    if (s && send_json(s)) { s_think_at = now_ms(); s_tts_done = false; set_state(FD_AI_THINKING); }
+                    if (s && send_json(s)) { s_think_at = now_ms(); s_talk_ms = s_think_at; s_tts_done = false; set_state(FD_AI_THINKING); }
                     free(s);
                     cJSON_Delete(j);
                     free(c.text);
@@ -1489,6 +1492,7 @@ bool fd_assist_connect(void)
     xSemaphoreGive(s_ev_mx);
     set_err("");
     s_mic = s_accept = s_tts_done = s_dl_flush = s_quit = false;
+    s_talk_ms = now_ms();
     set_state(FD_AI_CONNECTING);
     if (xTaskCreate(ctl_task, "fd_ai_ctl", 8192, NULL, 4, NULL) != pdPASS) {
         fail("mem");
@@ -1530,6 +1534,7 @@ bool fd_assist_text(const char *text)
 fd_ai_state_t fd_assist_state(void) { return (fd_ai_state_t)s_state; }
 int fd_assist_level(void) { return s_state == FD_AI_LISTENING ? fd_audio_duplex_level() : 0; }
 bool fd_assist_active(void) { return s_active; }
+int64_t fd_assist_talk_ms(void) { portENTER_CRITICAL(&s_mux); int64_t v = s_talk_ms; portEXIT_CRITICAL(&s_mux); return v; }
 
 bool fd_assist_poll(int *kind, char *text, size_t cap)
 {

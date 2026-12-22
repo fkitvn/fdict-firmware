@@ -97,6 +97,13 @@ static bool s_gate_pair;                /* 4.9.0: chua dang nhap -> cong Dang nh
 
 /* 4.9.0 tro choi Berry (goi type berry) */
 static bool s_berry_on;
+/* 5.7.6 FDict AI (goi direct): tu nghi nhu man tro ly cu. ~90 s khong cham / bam / noi, hoac man hinh da tat -> dong phien AI.
+ * Sau do khong tu ket noi lai cho toi khi nguoi dung cham / bam (chan script tu mo lai phien luc dang nghi). */
+#define AI_PARK_MS 90000
+static uint32_t s_ai_act_tick;          /* lan cham / bam cuoi tren man Berry */
+static int64_t s_ai_talk_seen;         /* fd_assist_talk_ms() lan kiem tra truoc */
+static uint32_t s_ai_talk_tick;        /* luc thay moc hoi thoai doi */
+static bool s_ai_parked;
 static bool s_sess_open;
 static char s_sess_mod[FD_FEAT_ID_LEN];
 /* 5.7.4: phien tu dong cho moi tinh nang (mo den khi thoat). Script tu mo phien (tro choi) thi bo phien tu dong. */
@@ -816,12 +823,16 @@ static bool paused(void) { return s_dlg != NULL || ui_quick_is_open(); }
 static void btap_cb(lv_event_t *e)
 {
     if (s_view != V_BERRY || paused()) return;
+    s_ai_act_tick = lv_tick_get();
+    s_ai_parked = false;   /* 5.7.6: cham nhanh (<30ms) van go trang thai nghi */
     fd_berry_event(FD_BERRY_EV_TAP, (int)(intptr_t)lv_event_get_user_data(e));
 }
 
 static void bdrag_cb(lv_event_t *e)
 {
     if (s_view != V_BERRY || paused()) return;
+    s_ai_act_tick = lv_tick_get();
+    s_ai_parked = false;   /* 5.7.6 */
     lv_obj_t *b = lv_event_get_target(e);
     lv_obj_t *par = lv_obj_get_parent(b);
     lv_indev_t *in = lv_indev_active();
@@ -1109,7 +1120,34 @@ static void berry_tick_cb(lv_timer_t *t)
     fd_berry_pause(p);
     fd_berry_misc_t m;
     uint64_t d = fd_berry_sync(g_ui_berry_tmp, &m);
-    if (!p && m.wake != 2) lv_display_trigger_activity(NULL);
+    /* 5.7.6: mac dinh cho tat man nhu cac man khac; chi fd.awake(true) (wake = 1) moi giu man sang.
+     * Truoc day wake = 0 (khong goi fd.awake) cung giu man sang -> moi man Berry / FDict AI khong bao gio tat, khong ngu sau. */
+    bool keep = m.wake == 1;
+    if (!p && s_pkg.direct) {
+        bool touch = false;
+        for (lv_indev_t *in = lv_indev_get_next(NULL); in; in = lv_indev_get_next(in))
+            if (lv_indev_get_type(in) == LV_INDEV_TYPE_POINTER && lv_indev_get_state(in) == LV_INDEV_STATE_PRESSED) touch = true;
+        if (touch) {
+            s_ai_act_tick = lv_tick_get();
+            s_ai_parked = false;
+        }
+        bool active = fd_assist_active();
+        if (active) {
+            fd_ai_state_t st = fd_assist_state();
+            int64_t talk = fd_assist_talk_ms();
+            if (talk != s_ai_talk_seen) { s_ai_talk_seen = talk; s_ai_talk_tick = lv_tick_get(); }
+            bool busy = st == FD_AI_THINKING || st == FD_AI_SPEAKING;   /* AI dang nghi / dang noi: khong cat giua cau */
+            if (busy || fd_audio_duplex_playing()) s_ai_talk_tick = lv_tick_get();
+            bool idle = lv_tick_elaps(s_ai_act_tick) >= AI_PARK_MS && lv_tick_elaps(s_ai_talk_tick) >= AI_PARK_MS;
+            if (!busy && (fd_display_is_asleep() || idle)) {
+                ESP_LOGI(TAG, "FDict AI nghi: dong phien (%s)", fd_display_is_asleep() ? "tat man" : "khong hoat dong");
+                fd_assist_disconnect();
+                s_ai_parked = true;
+            }
+        }
+        if (keep && !active) keep = false;   /* phien AI da dong (ve cai dat / loi / nghi): cho man tu tat */
+    }
+    if (!p && keep) lv_display_trigger_activity(NULL);
     for (int i = 0; i < FD_BERRY_OBJ_MAX; i++)
         if (d & (1ull << i)) berry_apply(i, &g_ui_berry_tmp[i]);
     berry_drain();
@@ -1217,7 +1255,11 @@ static bool berry_measure(const char *txt, int font, int maxw, int *w, int *h)
 }
 
 static const char *berry_tr(const char *k) { return _(k); }
-static bool berry_ai_connect(void) { return fd_assist_connect(); }
+static bool berry_ai_connect(void)
+{
+    if (s_ai_parked) return false;   /* 5.7.6: dang nghi (khong hoat dong / tat man): cho nguoi dung cham / bam */
+    return fd_assist_connect();
+}
 static void berry_ai_disconnect(void) { fd_assist_disconnect(); }
 static bool berry_ai_listen(bool on) { return fd_assist_listen(on); }
 static void berry_ai_abort(void) { fd_assist_abort(); }
@@ -1328,6 +1370,9 @@ static void show_berry(void)
         return;
     }
     s_berry_on = true;
+    s_ai_parked = false;
+    s_ai_act_tick = s_ai_talk_tick = lv_tick_get();
+    s_ai_talk_seen = fd_assist_talk_ms();
     strlcpy(s_auto_id, s_cur, sizeof(s_auto_id));
     s_auto_sess = s_auto_id[0] != 0;
     if (s_auto_sess) {
@@ -1966,7 +2011,13 @@ static bool on_button(const fd_evt_button_t *b)
     }
     if (pos < 0) return true;
     switch (s_view) {
-    case V_BERRY: if (!paused()) fd_berry_event(FD_BERRY_EV_BUTTON, pos + 1); return true;
+    case V_BERRY:
+        if (!paused()) {
+            s_ai_act_tick = lv_tick_get();   /* 5.7.6: bam nut = co hoat dong */
+            s_ai_parked = false;
+            fd_berry_event(FD_BERRY_EV_BUTTON, pos + 1);
+        }
+        return true;
     case V_MENU:   /* 4.9.7: Nut 1 2 cuon len, Nut 3 4 cuon xuong; da o cuoi trang thi Nut 3 4 = Bat dau */
         if (s_menu_sc) {
             if (pos < 2) { lv_obj_scroll_by_bounded(s_menu_sc, 0, 80, LV_ANIM_ON); return true; }
@@ -1989,6 +2040,8 @@ static bool on_back(void)
     if (s_load_ovl) { load_ovl_close(); return true; }
     if (s_dlg) { s_reset_dlg = false; s_del_dlg = false; dlg_close(); return true; }
     if (s_view == V_BERRY) {
+        s_ai_act_tick = lv_tick_get();
+        s_ai_parked = false;   /* 5.7.6 */
         if (fd_berry_hold_back()) { fd_berry_event(FD_BERRY_EV_BACK, 0); return true; }
         if (s_pkg.direct) return false;
         if (s_pkg.plain) { show_plain_setup(); return true; }
@@ -2002,7 +2055,11 @@ static bool on_back(void)
 
 static void on_swipe(int dir)
 {
-    if (s_view == V_BERRY && !paused()) fd_berry_event(FD_BERRY_EV_SWIPE, dir);
+    if (s_view == V_BERRY && !paused()) {
+        s_ai_act_tick = lv_tick_get();
+        s_ai_parked = false;   /* 5.7.6 */
+        fd_berry_event(FD_BERRY_EV_SWIPE, dir);
+    }
 }
 
 const ui_screen_t g_scr_games = {

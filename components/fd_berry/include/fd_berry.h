@@ -44,7 +44,8 @@
  *       | fd.roll_y(): khung chu cuon do C ve (cham dung, vuot tay, 3 giay tu cuon lai, khong nuot vuot mep)
  *     fd.hold_back(bool): true = vuot mep / giu Nut 1 goi back() trong script thay vi thoat man
  *     fd.awake(bool): true = dang mo thi khong tat man hinh. false = het gio cho nhu binh thuong.
- *       Khong goi = giu hanh vi cu (man tinh nang dang mo thi khong tat).
+ *       5.7.6: khong goi = het gio cho nhu binh thuong (truoc day khong goi = khong tat man).
+ *       Voi goi FDict AI (direct), fd.awake(true) chi giu man sang khi phien AI dang mo.
  *     Lenh am thanh, phien hoc, ghi NVS xep hang, man hinh (task LVGL) thuc hien.
  *   5.7.0 goi "assistant" (scr_assistant.c, fd_assist): tro ly AI qua xiaozhi-esp32-server. Goi khac tra ve nil / false / 0.
  *     fd.ai_connect() -> bool (bat dong bo) | fd.ai_disconnect() | fd.ai_listen(bool) bat / tat mic (bat = cat loi dang noi)
@@ -169,7 +170,7 @@ typedef struct {
     bool hud_dirty;
     int score, lives, level, combo;
     int sound;                  /* -1 khong, 0 sai, 1 dung */
-    int8_t wake;                /* 0 chua goi fd.awake, 1 giu sang, 2 cho man tat */
+    int8_t wake;                /* 0 chua goi fd.awake (5.7.6: cho man tat), 1 giu sang, 2 cho man tat */
     char say[48];
     int over_score, over_right, over_level;   /* over_right < 0 = khong co */
     char err[96];
