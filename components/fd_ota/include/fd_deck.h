@@ -49,5 +49,7 @@ bool fd_deck_outbox_save(const char *session_id, const char *json);
 bool fd_deck_outbox_progress(const char *session_id, const char *json);
 /* Xoa ket qua + tien do cua phien (sau khi server nhan: 2xx/409, hoac tu choi vinh vien). */
 void fd_deck_outbox_remove(const char *session_id);
+/* 5.7.7: xoa /data/outbox (ket qua + tien do cho gui) va /data/study_cache (phien da cache) cua tai khoan truoc. */
+void fd_deck_clear_account_data(void);
 /* Am thanh tu trong bo: true + duong dan audio.pak, offset, so byte PCM. Goi tu task am thanh (doc file). */
 bool fd_deck_find_audio(const char *word, char *path, size_t plen, uint32_t *off, uint32_t *len);

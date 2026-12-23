@@ -2,6 +2,7 @@
  * Log tag fd_ota, INFO, moi buoc 1 dong. KHONG BAO GIO log token (Authorization) hay query cua URL tai. */
 #include "fd_ota.h"
 #include "fd_dictnet.h"
+#include "fd_sync.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -418,6 +419,7 @@ static bool auth_401(int code)
     bool ok = token_save(NULL);
     name_save(NULL);
     pair_set(FD_PAIR_IDLE, false, 0, NULL);
+    fd_sync_clear_account_data();   /* 5.7.7: ve Chua ghep -> bo ket qua chua gui + du lieu hoc cua tai khoan cu */
     ESP_LOGI(TAG, "auth: HTTP 401 -> token khong hop le, xoa token: %s, ve chua ghep", ok ? "OK" : "LOI");
     return true;
 }
@@ -1451,6 +1453,7 @@ static void pair_poll(void)
     bool issued = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(r, "already_issued"));
     const cJSON *t = cJSON_GetObjectItemCaseSensitive(r, "device_token");
     if (paired && cJSON_IsString(t) && t->valuestring && t->valuestring[0]) {
+        fd_sync_clear_account_data();   /* 5.7.7: ghep moi -> xoa truoc khi luu token de khong gui ket qua cua tai khoan cu */
         bool ok = token_save(t->valuestring);
         memset(t->valuestring, 0, strlen(t->valuestring));
         const char *nm = pick_name(r);
@@ -1501,6 +1504,7 @@ static void pair_unpair(void)
     name_save(NULL);
     pair_set(FD_PAIR_IDLE, false, 0, NULL);
     fd_dictnet_clear_history();   /* 4.1.7: dang xuat -> xoa lich su tra */
+    fd_sync_clear_account_data(); /* 5.7.7: dang xuat -> xoa ket qua chua gui + du lieu hoc cua tai khoan cu */
     ESP_LOGI(TAG, "pair: huy ghep, xoa token: %s", ok ? "OK" : "LOI");
 }
 /* ---------- task ---------- */

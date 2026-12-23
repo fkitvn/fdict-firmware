@@ -54,3 +54,6 @@ bool fd_sen_answer(int i, const int *order, int n, uint32_t ms);
 bool fd_sen_submit(int best_streak, uint32_t duration_ms);
 /* Parse phan hoi /start (dung cho test). */
 fd_study_err_t fd_sen_parse(const char *body, char *sid, int sid_cap, fd_sen_ex_t *out, int cap, int *n);
+
+/* 5.7.7: xoa ket qua sap xep cau cho gui va phien da cache cua tai khoan truoc. */
+void fd_sentence_clear_account_data(void);

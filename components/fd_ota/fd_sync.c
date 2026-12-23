@@ -17,6 +17,8 @@
 #include "fd_net.h"
 #include "fd_feature.h"
 #include "fd_ota.h"
+#include "fd_deck.h"
+#include "fd_sentence.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
 #include "freertos/semphr.h"
@@ -1953,4 +1955,37 @@ fd_study_err_t fd_sync_build_cloze_quiz(fd_study_session_t *s, int n)
     snprintf(s->session_id, sizeof(s->session_id), "lc-%08lx%08lx", (unsigned long)esp_random(), (unsigned long)esp_random());
     s->offline = true;
     return FD_STUDY_ERR_NONE;
+}
+
+void fd_sync_clear_account_data(void)
+{
+    if (s_evmx) {
+        xSemaphoreTake(s_evmx, portMAX_DELAY);
+        unlink(EVLOG);
+        unlink(EVLOG_TMP);
+        xSemaphoreGive(s_evmx);
+    } else {
+        unlink(EVLOG);
+        unlink(EVLOG_TMP);
+    }
+    if (s_mx) lock();
+    unlink(STORE);
+    unlink(STORE_TMP);
+    unlink(VLOG);
+    unlink(VLOG_TMP);
+    if (s_mx) {
+        s_nw = 0;
+        s_nc = 0;
+        s_np = 0;
+        s_rev[0] = 0;
+        s_st.have = false;
+        s_st.words = s_st.sentences = s_st.collections = 0;
+        s_st.pending = 0;
+        s_st.last_sync = 0;
+        memset(&s_stats, 0, sizeof(s_stats));
+        unlock();
+    }
+    fd_deck_clear_account_data();
+    fd_sentence_clear_account_data();
+    ESP_LOGI(TAG, "da xoa du lieu hoc + ket qua chua gui cua tai khoan truoc");
 }

@@ -417,3 +417,28 @@ bool fd_sen_answer(int i, const int *order, int n, uint32_t ms)
     if (first) fd_sync_event_sen(wid, sentence, ok, "order");
     return ok;
 }
+
+/* 5.7.7: xoa ket qua cho gui (o_*.json) va phien da cache (cache.json, cache.usd) cua tai khoan truoc. */
+void fd_sentence_clear_account_data(void)
+{
+    if (!s_mx) s_mx = xSemaphoreCreateMutex();
+    if (!s_mx) return;
+    lock();
+    DIR *d = opendir(SDIR);
+    struct dirent *e;
+    char p[sizeof(SDIR) + 1 + 256];
+    while (d && (e = readdir(d)) != NULL) {
+        bool outbox = !strncmp(e->d_name, "o_", 2) && strstr(e->d_name, ".json");
+        bool tmp = !strcmp(e->d_name, "o_tmp.tmp");
+        if (!outbox && !tmp) continue;
+        snprintf(p, sizeof(p), SDIR "/%s", e->d_name);
+        unlink(p);
+    }
+    if (d) closedir(d);
+    unlink(CACHE);
+    unlink(CACHE_TMP);
+    unlink(USED);
+    s_st.outbox = 0;
+    unlock();
+    ESP_LOGI(TAG, "da xoa hang doi + cache phien sap xep cau cua tai khoan truoc");
+}

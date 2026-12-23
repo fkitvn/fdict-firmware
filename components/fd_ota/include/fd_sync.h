@@ -165,3 +165,9 @@ typedef struct {
 int fd_sync_passage_count(void);
 bool fd_sync_passage_at(int i, char *preview, size_t npreview, int *lines);
 int fd_sync_passage_load(int i, fd_sync_pass_line_t *out, int cap);
+
+/* 5.7.7: may ve Chua ghep (HTTP 401, huy ghep tren may) hoac vua ghep tai khoan -> xoa ket qua hoc chua gui
+ * (events.log, /data/outbox, /data/sen/o_*), kho tu/cau + tien do tren may (store.tsv, card_seen.log), cache phien
+ * (/data/study_cache, /data/sen/cache.*) va thong ke da tai, de tai khoan moi hoc lai tu dau va ket qua cua tai khoan cu
+ * khong bi gui len duoi tai khoan moi. Khong dung Wi-Fi, token (nguoi goi tu xu ly), cai dat may. An toan khi goi tu task khac. */
+void fd_sync_clear_account_data(void);

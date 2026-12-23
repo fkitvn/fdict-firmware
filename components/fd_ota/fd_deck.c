@@ -587,3 +587,27 @@ bool fd_deck_find_audio(const char *word, char *path, size_t plen, uint32_t *off
     (void)word; (void)path; (void)plen; (void)off; (void)len;
     return false;   /* khong con audio.pak: fd_audio dung /data/voice -> Pico */
 }
+
+/* 5.7.7: xoa ket qua/tien do cho gui (/data/outbox) va phien da cache (/data/study_cache) cua tai khoan truoc. */
+void fd_deck_clear_account_data(void)
+{
+    const char *dirs[] = { OBOX, CDIR };
+    char p[PATH_N + 256];
+    for (int i = 0; i < 2; i++) {
+        DIR *d = opendir(dirs[i]);
+        if (!d) continue;
+        struct dirent *e;
+        while ((e = readdir(d)) != NULL) {
+            if (e->d_name[0] == '.' && (!e->d_name[1] || (e->d_name[1] == '.' && !e->d_name[2]))) continue;
+            snprintf(p, sizeof(p), "%s/%s", dirs[i], e->d_name);
+            unlink(p);
+        }
+        closedir(d);
+    }
+    if (s_mx) {
+        lock();
+        s_st.outbox = 0;
+        unlock();
+    }
+    ESP_LOGI(TAG, "da xoa outbox + cache phien cua tai khoan truoc");
+}
