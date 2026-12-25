@@ -56,6 +56,12 @@
  *       "ui" ngon ngu giao dien may. "web" URL goc web-app. "qr" = "1" neu firmware ve duoc QR.
  *       Chi dat co / hang doi: khong flash, NVS, LVGL trong task may ao.
  *     fd.qrcode(x, y, px, url) ve QR | fd.qr_hide() an QR.
+ *   5.7.8 Video ngu canh (fd_video, goi Word Hunt): lop video 320x180 nam DUOI vung script (khong goi fd.bg de nhin thay).
+ *     fd.video_search(tu) tim clip cau thoai | fd.video_play(i) tai + phat clip i | fd.video_pause() | fd.video_resume()
+ *     fd.video_loop(bool) lap lai | fd.video_stop() dung + giai phong bo dem
+ *     fd.video_state(): 0 nghi, 1 dang tim, 2 co clip, 3 dang tai, 4 dang phat, 5 tam dung, 6 het, 7 loi
+ *     fd.video_count() so clip | fd.video_text(i) cau thoai | fd.video_title(i) ten video | fd.video_err() ma loi / nil
+ *     Chi dat co / hang doi (task fd_video lo mang + giai ma). Firmware cu khong co cac ham nay.
  * Gioi han: bo nho 512 KB (PSRAM), moi lan goi ham script toi da FD_BERRY_FRAME_MS (init FD_BERRY_INIT_MS), qua han
  * -> loi timeout, tro choi dung lai va bao loi. Khong file, mang, os, sys. */
 #include <stdbool.h>
@@ -79,6 +85,7 @@ typedef struct {
     const char *en;
     const char *vi;
     const char *ipa;            /* 4.9.6, co the rong */
+    const char *wid;            /* 5.7.8 fd.wid / fd.result, co the rong */
 } fd_berry_word_t;
 
 /* 4.9.5: tuy chon cho script (fd.opt) */
@@ -115,12 +122,33 @@ typedef struct {
     bool (*config_set)(const char *key, const char *val);   /* 5.7.2, co the NULL */
 } fd_berry_ai_t;
 
+/* 5.7.8 Video ngu canh (fd_video): ham thuan C an toan goi tu task may ao (chi dat co / hang doi). */
+typedef struct {
+    void (*search)(const char *word);
+    void (*play)(int idx);
+    void (*pause)(void);
+    void (*resume)(void);
+    void (*loop)(bool on);
+    void (*stop)(void);
+    int (*state)(void);
+    int (*count)(void);
+    bool (*text)(int idx, char *out, size_t cap);
+    bool (*title)(int idx, char *out, size_t cap);
+    bool (*err)(char *out, size_t cap);
+} fd_berry_video_t;
+
 typedef struct {
     const char *(*tr)(const char *key);
     int (*pass_count)(void);
     bool (*pass_at)(int i, char *out, size_t n);
     int (*pass_load)(int i, fd_berry_line_t *out, int cap);
     const fd_berry_ai_t *ai;    /* 5.7.0, NULL = khong co tro ly AI */
+    const fd_berry_video_t *video;   /* 5.7.8, NULL = khong co video ngu canh */
+    /* 5.7.8 Word Hunt: Bo tu dang chon (fd.deck_mode / fd.deck_nsel) + nho lua chon man thiet lap khi mo man Bo tu */
+    int (*deck_mode)(void);
+    int (*deck_nsel)(void);
+    int (*setup_get)(void);
+    void (*setup_set)(int v);
 } fd_berry_host_t;
 
 typedef struct {
@@ -190,6 +218,7 @@ typedef enum { FD_BERRY_EV_BUTTON = 1, FD_BERRY_EV_TAP, FD_BERRY_EV_BACK, FD_BER
 typedef enum {
     FD_BERRY_CMD_SAY_LONG = 1, FD_BERRY_CMD_SAY_STOP, FD_BERRY_CMD_SESS_BEGIN, FD_BERRY_CMD_EVENT, FD_BERRY_CMD_SESS_END,
     FD_BERRY_CMD_REMOVE, FD_BERRY_CMD_LEAVE,
+    FD_BERRY_CMD_DECK, FD_BERRY_CMD_RESULT,   /* 5.7.8 Word Hunt: mo man Bo tu; ghi ket qua "<i>:<0|1>" */
 } fd_berry_cmd_type_t;
 typedef struct { uint8_t type; char arg[16]; } fd_berry_cmd_t;
 #define FD_BERRY_LONG_MAX 2400

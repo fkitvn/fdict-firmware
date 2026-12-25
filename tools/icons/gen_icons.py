@@ -44,6 +44,8 @@ TILES = [
     # 5.7.0 icon Tro ly AI
     # FDict AI: bong bong chat Fluent "Speech balloon" (doi sang tong tim) + ngoi sao lap lanh Fluent "Sparkles" (dau AI)
     ("img_game_robot", "Speech balloon + Sparkles", "", "FDict AI", "chat_sparkle"),
+    # 5.7.8 icon Video ngu canh (Word Hunt)
+    ("img_game_video", "Clapper board", "clapper_board_3d.png", "Video ngữ cảnh", None),
 ]
 TILE_PX = 48
 

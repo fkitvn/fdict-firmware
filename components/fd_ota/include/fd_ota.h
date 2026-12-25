@@ -110,6 +110,11 @@ int fd_ota_api_get_file_q(const char *path, const char *dst, int max_bytes, void
                           void *ctx);
 int fd_ota_api_get_file_qt(const char *path, const char *dst, int max_bytes, int timeout_ms,
                            void (*prog)(int got, int total, void *ctx), void *ctx);
+/* 5.7.8 GET {base}{path} + Bearer -> *out cap phat PSRAM (Content-Length + 1, ket thuc 0; nguoi goi free), *out_len byte.
+ * Task rieng, khong LVGL. cancel(ctx) true -> dung giua chung (-1). Tra HTTP status; -1 mang/URL/huy, -2 qua max_bytes,
+ * -3 het bo nho. Loi HTTP khong hien hop thong bao may chu; 401 -> xoa token. retry_after: header Retry-After (giay). */
+int fd_ota_api_get_mem(const char *path, int max_bytes, int timeout_ms, uint8_t **out, int *out_len,
+                       bool (*cancel)(void *ctx), void *ctx, int *retry_after);
 /* device_id = MAC goc eFuse, 12 hex thuong */
 void fd_ota_get_device_id(char *out, size_t len);
 

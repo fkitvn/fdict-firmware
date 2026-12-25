@@ -86,6 +86,20 @@ size_t fd_audio_duplex_read(int16_t *pcm, size_t max, uint32_t timeout_ms);
 void fd_audio_duplex_fill(size_t *mic_bytes, size_t *play_bytes);
 size_t fd_audio_duplex_write(const int16_t *pcm, size_t n, uint32_t timeout_ms);
 
+/* 5.7.8 Clip PSRAM (Word Hunt): phat PCM 16 kHz mono 16-bit tu bo dem nguoi goi trong mot phien cua task am thanh.
+ * loop: noi vong lien mach, PA khong tat giua cac vong. Tam dung ghi im lang (PA tat sau 3 s). Chuan hoa ve muc chung,
+ * theo am luong he thong (0 = khong ra loa nhung dong ho vi tri van chay). Khong chay khi phien Tro ly AI dang mo.
+ * Bo dem phai ton tai toi khi fd_audio_clip_stop() tra ve (cho toi da 1 s, goi tu task thuong, khong phai LVGL). */
+esp_err_t fd_audio_clip_start(const int16_t *pcm, size_t count, bool loop);
+void fd_audio_clip_stop(void);
+void fd_audio_clip_pause(bool on);
+void fd_audio_clip_loop(bool on);
+bool fd_audio_clip_active(void);   /* dang xep hang / dang phat */
+bool fd_audio_clip_done(void);     /* phat het clip (khong lap) */
+uint32_t fd_audio_clip_loops(void);
+/* Mau dang ra loa trong clip (0..count, da tru do tre DMA): dong ho cho hinh dong bo theo tieng. */
+uint32_t fd_audio_clip_pos_samples(void);
+
 
 #ifdef __cplusplus
 }

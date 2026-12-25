@@ -37,6 +37,7 @@
 #include "fd_net.h"
 #include "fd_ota.h"
 #include "fd_sync.h"
+#include "fd_video.h"
 #include "nvs.h"
 #include "ui_priv.h"
 
@@ -122,6 +123,11 @@ typedef struct { lv_obj_t *o; float x, y, vx, vy; int16_t life, ttl; } part_t;
 static part_t s_part[PART_N];
 static lv_obj_t *s_bfx;   /* lop hat, nam tren s_bplay */
 static lv_obj_t *s_bqr, *s_bqr_wrap;
+/* 5.7.8 lop video (fd_video, goi Word Hunt): lv_image 320x180 nam ngay duoi s_bplay, chi tao khi co khung dau tien */
+static lv_obj_t *s_vimg;
+static lv_image_dsc_t s_vdsc;
+static uint32_t s_vseq;
+static bool s_vpaused_ui;   /* video bi tam dung vi hop thoai / bang nhanh: tu phat tiep khi dong */
 static char s_bqr_url[96];
 static int s_blives_max;
 
@@ -143,6 +149,7 @@ LV_IMAGE_DECLARE(img_game_check);
 LV_IMAGE_DECLARE(img_game_joystick);
 LV_IMAGE_DECLARE(img_game_zap);
 LV_IMAGE_DECLARE(img_game_clock);
+LV_IMAGE_DECLARE(img_game_video);
 LV_IMAGE_DECLARE(img_trophy);   /* 4.9.8 the ky luc */
 
 static void show_menu(void);
@@ -307,6 +314,7 @@ static const lv_image_dsc_t *game_icon(const char *icon)
     if (icon && !strcmp(icon, "joystick")) return &img_game_joystick;
     if (icon && !strcmp(icon, "zap")) return &img_game_zap;
     if (icon && !strcmp(icon, "clock")) return &img_game_clock;
+    if (icon && !strcmp(icon, "video")) return &img_game_video;
     return &img_game_joystick;
 }
 
@@ -424,6 +432,14 @@ static void berry_cmd(const fd_berry_cmd_t *c)
         if (s_pkg.direct) lv_async_call(go_home_async, NULL);
         else if (s_pkg.plain) lv_async_call(go_menu_async, NULL);
         break;
+    case FD_BERRY_CMD_DECK:     /* 5.7.8 fd.deck_open(): man Bo tu dung chung; quay lai thi mo lai tinh nang, nap lai tu */
+        fd_ui_show(FD_SCR_DECK);
+        break;
+    case FD_BERRY_CMD_RESULT: { /* 5.7.8 fd.result(i, dung): ghi ket qua hoc cua tu nhu Luyen tap (k quiz) */
+        int i = -1, ok = 0;
+        if (sscanf(c->arg, "%d:%d", &i, &ok) == 2 && i >= 0 && i < s_nw && s_words) fd_sync_event("quiz", s_words[i].wid, ok != 0);
+        break;
+    }
     case FD_BERRY_CMD_REMOVE:   /* fd.remove(): thung rac trong script (tro ly...) -> hop thoai xoa nhu Bam gio */
         lv_async_call(del_berry_async, NULL);
         break;
@@ -458,8 +474,21 @@ void fd_ui_game_flush_session(void)
     if (s_berry_on) sess_flush();
 }
 
+/* 5.7.8: an lop video roi dung fd_video + giai phong bo dem (.fdv, khung). Goi truoc khi xoa s_body / s_bplay. */
+static void video_teardown(void)
+{
+    if (s_vimg) {
+        lv_obj_delete(s_vimg);
+        s_vimg = NULL;
+    }
+    s_vseq = 0;
+    s_vpaused_ui = false;
+    fd_video_release();
+}
+
 static void berry_stop(void)
 {
+    video_teardown();
     if (s_berry_on) {
         berry_drain();
         sess_flush();
@@ -760,6 +789,15 @@ static void start(void)
         snprintf(t, sizeof(t), _("GAME_NEED_FW"), s_pkg.min_fw[0] ? s_pkg.min_fw : "?");
         fd_ui_toast(t);
         show_home();
+        return;
+    }
+    if (s_pkg.direct && s_pkg.words) {   /* 5.7.8: mo thang script nhung van nap tu Bo tu dang chon; thieu tu -> script bao */
+        s_nw = 0;
+        if (fd_sync_ready() && fd_sync_pick_count(0) > 0) {
+            int n = load_words();
+            if (n > 0) s_nw = n;
+        }
+        show_berry();
         return;
     }
     if (s_pkg.plain || s_pkg.direct) {
@@ -1112,6 +1150,57 @@ static void berry_err_async(void *a);
 static void berry_over_async(void *a);
 static char s_berr[96];
 
+/* 5.7.8: khung moi tu fd_video -> lop video (task LVGL). Landscape: 320x180 tai (0, 0); doc (W < 320): thu nho vua
+ * be ngang, goc trai tren. Hop thoai / bang nhanh mo -> tam dung, dong -> phat tiep; tat man -> tam dung. */
+static void vimg_del_cb(lv_event_t *e) { (void)e; s_vimg = NULL; }   /* man bi xoa truoc: khong giu con tro treo */
+
+static void video_tick(bool ui_paused)
+{
+    if (!s_bplay) return;
+    int st = fd_video_state();
+    if ((ui_paused || fd_display_is_asleep()) && st == FD_VIDEO_PLAYING) {
+        fd_video_pause();
+        s_vpaused_ui = ui_paused;
+    } else if (!ui_paused && s_vpaused_ui) {
+        s_vpaused_ui = false;
+        if (st == FD_VIDEO_PAUSED) fd_video_resume();
+    }
+    uint32_t seq = 0;
+    const uint8_t *px = fd_video_frame_take(&seq);
+    if (!px) {
+        if (s_vimg) lv_obj_set_hidden(s_vimg, true);
+        return;
+    }
+    if (!s_vimg) {
+        s_vimg = lv_image_create(lv_obj_get_parent(s_bplay));
+        lv_obj_set_clickable(s_vimg, false);
+        lv_obj_add_event_cb(s_vimg, vimg_del_cb, LV_EVENT_DELETE, NULL);
+        lv_obj_move_to_index(s_vimg, lv_obj_get_index(s_bplay));   /* ngay duoi s_bplay: thu tu lop Berry giu nguyen */
+        int32_t W = lv_display_get_horizontal_resolution(NULL);
+        if (W < FD_VIDEO_W) {
+            lv_image_set_pivot(s_vimg, 0, 0);
+            lv_image_set_scale(s_vimg, (uint32_t)(W * 256 / FD_VIDEO_W));
+        }
+        lv_obj_set_pos(s_vimg, lv_obj_get_x(s_bplay), lv_obj_get_y(s_bplay));
+        s_vseq = seq - 1;
+    }
+    if (seq != s_vseq || px != s_vdsc.data) {
+        memset(&s_vdsc, 0, sizeof(s_vdsc));
+        s_vdsc.header.magic = LV_IMAGE_HEADER_MAGIC;
+        s_vdsc.header.cf = LV_COLOR_FORMAT_RGB565;
+        s_vdsc.header.w = FD_VIDEO_W;
+        s_vdsc.header.h = FD_VIDEO_H;
+        s_vdsc.header.stride = FD_VIDEO_W * 2;
+        s_vdsc.data_size = FD_VIDEO_W * FD_VIDEO_H * 2;
+        s_vdsc.data = px;
+        lv_image_cache_drop(&s_vdsc);   /* cung dia chi dsc, du lieu moi: bo cache */
+        lv_image_set_src(s_vimg, &s_vdsc);
+        lv_obj_invalidate(s_vimg);
+        s_vseq = seq;
+    }
+    lv_obj_set_hidden(s_vimg, false);
+}
+
 static void berry_tick_cb(lv_timer_t *t)
 {
     (void)t;
@@ -1145,9 +1234,10 @@ static void berry_tick_cb(lv_timer_t *t)
                 s_ai_parked = true;
             }
         }
-        if (keep && !active) keep = false;   /* phien AI da dong (ve cai dat / loi / nghi): cho man tu tat */
+        if (keep && !active && !fd_video_is_active()) keep = false;   /* phien AI da dong / khong co video: cho man tu tat */
     }
     if (!p && keep) lv_display_trigger_activity(NULL);
+    video_tick(p);
     for (int i = 0; i < FD_BERRY_OBJ_MAX; i++)
         if (d & (1ull << i)) berry_apply(i, &g_ui_berry_tmp[i]);
     berry_drain();
@@ -1295,7 +1385,32 @@ static const fd_berry_ai_t s_berry_ai = {
     .abort = berry_ai_abort, .text = berry_ai_text, .state = berry_ai_state, .level = berry_ai_level,
     .poll = berry_ai_poll, .config = berry_ai_config, .config_set = berry_ai_config_set,
 };
-static const fd_berry_host_t s_berry_host = {.tr = berry_tr, .ai = &s_berry_ai};
+static void berry_video_stop(void) { fd_video_stop(); }
+static const fd_berry_video_t s_berry_video = {
+    .search = fd_video_search, .play = fd_video_play, .pause = fd_video_pause, .resume = fd_video_resume,
+    .loop = fd_video_set_loop, .stop = berry_video_stop, .state = fd_video_state, .count = fd_video_clip_count,
+    .text = fd_video_clip_text, .title = fd_video_clip_title, .err = fd_video_err,
+};
+/* 5.7.8 Word Hunt: Bo tu dang chon + nho Chu de khi mo man Bo tu tu man thiet lap */
+static int s_berry_setup;
+static int berry_deck_mode(void)
+{
+    fd_sync_pick_t p;
+    fd_sync_pick_get(&p);
+    int md = (int)p.mode;
+    return md >= 0 && md <= 2 ? md : 0;
+}
+static int berry_deck_nsel(void)
+{
+    fd_sync_pick_t p;
+    fd_sync_pick_get(&p);
+    return p.nsel;
+}
+static int berry_setup_get(void) { return s_berry_setup; }
+static void berry_setup_set(int v) { s_berry_setup = v < 0 ? 0 : v > 255 ? 255 : v; }
+static const fd_berry_host_t s_berry_host = {.tr = berry_tr, .ai = &s_berry_ai, .video = &s_berry_video,
+                                            .deck_mode = berry_deck_mode, .deck_nsel = berry_deck_nsel,
+                                            .setup_get = berry_setup_get, .setup_set = berry_setup_set};
 
 static void show_berry(void)
 {
@@ -1320,6 +1435,7 @@ static void show_berry(void)
         s_bwords[i].en = s_words[i].en;
         s_bwords[i].vi = s_words[i].vi;
         s_bwords[i].ipa = s_words[i].ipa;   /* 4.9.6 fd.ipa */
+        s_bwords[i].wid = s_words[i].wid;   /* 5.7.8 fd.wid / fd.result */
     }
     lv_obj_set_style_pad_all(s_body, 0, 0);
     lv_obj_set_layout(s_body, LV_LAYOUT_NONE);

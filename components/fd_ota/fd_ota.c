@@ -1377,6 +1377,71 @@ int fd_ota_api_get_file(const char *path, const char *dst, int max_bytes)
     return fd_ota_api_get_file_ex(path, dst, max_bytes, false, NULL, NULL, 0, NULL, NULL);
 }
 
+/* 5.7.8 GET {base}{path} + Bearer -> bo dem PSRAM (Word Hunt: JSON clip, file .fdv). Khong ghi flash.
+ * URL cap phat dong (token clip dai). Loi HTTP khong hien hop thong bao may chu chung. 401 -> xoa token. */
+int fd_ota_api_get_mem(const char *path, int max_bytes, int timeout_ms, uint8_t **out, int *out_len,
+                       bool (*cancel)(void *ctx), void *ctx, int *retry_after)
+{
+    if (out) *out = NULL;
+    if (out_len) *out_len = 0;
+    if (retry_after) *retry_after = 0;
+    if (!path || !out || max_bytes <= 0 || !fd_net_is_connected()) return -1;
+    const char *base = FD_OTA_BASE;
+    size_t ul = strlen(base) + strlen(path) + 1;
+    char *url = malloc(ul);
+    if (!url) return -3;
+    snprintf(url, ul, "%s%s", base, path);
+    if (!url_allowed(url)) { free(url); return -1; }
+    gx_t g = {0};
+    esp_http_client_config_t c;
+    http_cfg(&c, url, timeout_ms > 0 ? timeout_ms : HTTP_TIMEOUT_MS);
+    c.method = HTTP_METHOD_GET;
+    c.event_handler = gx_evt;
+    c.user_data = &g;
+    esp_http_client_handle_t cl = esp_http_client_init(&c);
+    free(url);   /* esp_http_client giu ban sao URL */
+    if (!cl) return -1;
+    add_auth(cl);
+    int code = -1, tot = 0;
+    uint8_t *buf = NULL;
+    if (esp_http_client_open(cl, 0) == ESP_OK) {
+        int64_t len = esp_http_client_fetch_headers(cl);
+        code = esp_http_client_get_status_code(cl);
+        if (code == 200) {
+            if (len > max_bytes) code = -2;
+            int cap = len > 0 ? (int)len : (max_bytes < 65536 ? max_bytes : 65536);
+            buf = code == 200 ? heap_caps_malloc((size_t)cap + 1, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) : NULL;
+            if (code == 200 && !buf) code = -3;
+            while (buf) {
+                if (cancel && cancel(ctx)) { code = -1; break; }
+                if (tot >= cap) {   /* khong co Content-Length: noi rong toi max_bytes */
+                    if (cap >= max_bytes) { code = -2; break; }
+                    int nc = cap * 2 > max_bytes ? max_bytes : cap * 2;
+                    uint8_t *nb = heap_caps_realloc(buf, (size_t)nc + 1, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+                    if (!nb) { code = -3; break; }
+                    buf = nb;
+                    cap = nc;
+                }
+                int r = esp_http_client_read(cl, (char *)buf + tot, cap - tot > 8192 ? 8192 : cap - tot);
+                if (r < 0) { code = -1; break; }
+                if (r == 0) { if (!esp_http_client_is_complete_data_received(cl)) code = -1; break; }
+                tot += r;
+            }
+            if (code == 200 && len > 0 && tot != (int)len) code = -1;
+            if (code != 200) { free(buf); buf = NULL; tot = 0; }
+            else buf[tot] = 0;   /* JSON: ket thuc chuoi */
+        }
+    }
+    esp_http_client_close(cl);
+    esp_http_client_cleanup(cl);
+    if (retry_after) *retry_after = g.retry_after;
+    ESP_LOGD(TAG, "api GET (mem) -> %d (%d B)", code, tot);
+    if (code == 401 && s_mx) auth_401(code);
+    *out = buf;
+    if (out_len) *out_len = tot;
+    return code;
+}
+
 void fd_ota_get_device_id(char *out, size_t len)
 {
     uint8_t m[6];

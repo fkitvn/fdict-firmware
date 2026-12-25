@@ -33,6 +33,7 @@ static const char *TAG = "fd_audio";
 #define REQ_WAV       (SIZE_MAX - 3)   /* 2.1.8: phat file WAV ghi am (req_t.path) */
 #define REQ_LONG      (SIZE_MAX - 4)   /* doan Nhai: pcm tro toi chuoi PSRAM, task tu giai phong */
 #define REQ_STREAM    (SIZE_MAX - 5)   /* 5.7.0: luong hai chieu Tro ly AI (fd_audio_duplex_open) */
+#define REQ_CLIP      (SIZE_MAX - 6)   /* 5.7.8: clip PSRAM lap lien mach (Word Hunt), req_t.id = s_clip_id */
 static StreamBufferHandle_t s_st_play, s_st_mic;
 static volatile bool s_st_req, s_st_run, s_st_stop, s_st_mic_on, s_st_flush, s_st_amp;
 static volatile int s_st_lvl;
@@ -84,6 +85,13 @@ static volatile unsigned s_play_id;   /* say_stop ++ : manh dang phat / hang doi
 static unsigned s_run_id;
 static bool s_run_long;
 static volatile bool s_rec_on;   /* 2.1.8 dang ghi am (hoac da xep yeu cau ghi) */
+/* 5.7.8 clip PSRAM (fd_audio_clip_*): bo dem thuoc nguoi goi, chi doc trong clip_run */
+static const int16_t *volatile s_clip_pcm;
+static volatile size_t s_clip_n;
+static volatile bool s_clip_loop, s_clip_pause, s_clip_stop, s_clip_req, s_clip_run, s_clip_done;
+static bool s_clip_amp;
+static volatile uint32_t s_clip_fed, s_clip_loops;
+static volatile unsigned s_clip_id;
 
 /* Trang thai chuan hoa (chi task am thanh dung; lvl_init goi truoc khi tong hop/phat). */
 static float s_lvl_tgt, s_lvl_ceil, s_lvl_knee, s_lvl_gate;
@@ -167,7 +175,7 @@ static int16_t lvl_sample(int16_t in)
     return (int16_t)lrintf(y);
 }
 bool fd_audio_is_playing(void) { return s_playing; }
-bool fd_audio_busy(void) { return s_playing || s_rec_on || s_st_req || s_st_run || (s_q && uxQueueMessagesWaiting(s_q) > 0); }
+bool fd_audio_busy(void) { return s_playing || s_rec_on || s_st_req || s_st_run || s_clip_req || s_clip_run || (s_q && uxQueueMessagesWaiting(s_q) > 0); }
 
 int fd_audio_get_volume(void)
 {
@@ -875,6 +883,84 @@ out:
     s_st_req = false;
 }
 
+/* ---------- 5.7.8 Clip PSRAM (Word Hunt) ----------
+ * Mot phien trong task am thanh: phat lien tuc tu bo dem nguoi goi, lap lai khong tat PA (noi vong lien mach),
+ * tam dung = ghi im lang (PA giu bat toi CLIP_PAUSE_OFF_MS roi moi tat), vi tri = so mau da phat (tru do tre DMA). */
+#define CLIP_DMA_LAT      (6 * 240)   /* do sau DMA I2S mac dinh (6 x 240 khung) ~ 90 ms */
+#define CLIP_PAUSE_OFF_MS 3000
+
+static void clip_amp(bool on)
+{
+    if (on == s_clip_amp) return;
+    if (on) {
+        amp(true);
+        vTaskDelay(pdMS_TO_TICKS(PA_STARTUP_MS));
+    } else {
+        static const int16_t z[CHUNK] = {0};
+        for (int i = 0; i < DRAIN_CHUNKS; i++) write_mono(z, CHUNK);
+        vTaskDelay(pdMS_TO_TICKS(PA_TAIL_MS));
+        amp(false);
+    }
+    s_clip_amp = on;
+}
+
+static void clip_run(void)
+{
+    const int16_t *pcm = s_clip_pcm;
+    size_t n = s_clip_n;
+    if (!pcm || !n) return;
+    s_clip_run = true;
+    s_clip_done = false;
+    s_playing = true;
+    s_quiet = true;
+    lvl_buffer(pcm, n, LVL_GAIN_MAX);   /* chuan hoa ca clip ve muc chung (<= 7 s nam gon trong PSRAM) */
+    static const int16_t z[CHUNK] = {0};
+    size_t pos = 0;
+    int64_t paused_at = 0;
+    ESP_LOGI(TAG, "clip: mo %u mau%s", (unsigned)n, s_clip_loop ? " (lap)" : "");
+    while (!s_clip_stop && s_hw_ok) {
+        int v = fd_audio_get_volume();
+        if (v != s_vol_applied && s_es) {
+            int got = -1;
+            if (fd_es8311_voice_volume_set(s_es, v, &got) == ESP_OK) s_vol_applied = v;
+        }
+        if (s_clip_pause) {
+            int64_t now = esp_timer_get_time() / 1000;
+            if (!paused_at) paused_at = now;
+            if (s_clip_amp && now - paused_at > CLIP_PAUSE_OFF_MS) clip_amp(false);
+            if (s_clip_amp) write_mono(z, CHUNK);   /* giu DMA chay, khong bup PA */
+            else vTaskDelay(pdMS_TO_TICKS(20));
+            continue;
+        }
+        paused_at = 0;
+        if (v > 0 && !s_clip_amp) clip_amp(true);
+        if (v == 0 && s_clip_amp) clip_amp(false);
+        if (pos >= n) {
+            if (!s_clip_loop) break;
+            pos = 0;   /* vong moi: khong tat PA, khong chen im lang */
+            s_clip_loops++;
+        }
+        size_t k = n - pos > CHUNK ? CHUNK : n - pos;
+        if (s_clip_amp) {
+            write_mono(pcm + pos, k);
+        } else {   /* tat tieng: van giu dong ho theo thoi gian thuc cho hinh */
+            vTaskDelay(pdMS_TO_TICKS((k * 1000 + SAMPLE_RATE - 1) / SAMPLE_RATE));
+        }
+        pos += k;
+        s_clip_fed += k;
+    }
+    bool ended = !s_clip_stop && pos >= n;
+    if (s_clip_amp) clip_amp(false);
+    amp(false);
+    s_clip_amp = false;
+    s_quiet = false;
+    s_playing = false;
+    if (ended) s_clip_fed += CLIP_DMA_LAT;   /* da xa het DMA: vi tri = cuoi clip */
+    s_clip_done = ended;
+    ESP_LOGI(TAG, "clip: dong (%s, %u vong)", ended ? "het" : "dung", (unsigned)s_clip_loops);
+    s_clip_run = false;
+}
+
 static void audio_task(void *arg)
 {
     (void)arg;
@@ -892,6 +978,11 @@ static void audio_task(void *arg)
             continue;
         }
         if (!r.pcm && r.count == REQ_REC) { rec_run(); continue; }
+        if (!r.pcm && r.count == REQ_CLIP) {
+            if (!s_clip_stop && r.id == s_clip_id && s_hw_ok && s_es) clip_run();
+            if (r.id == s_clip_id) s_clip_req = false;
+            continue;
+        }
         if (!r.pcm && r.count == REQ_STREAM) {
             if (!s_st_stop && s_hw_ok && s_es) stream_run();
             s_st_req = false;
@@ -984,6 +1075,7 @@ void fd_audio_power_off(void)
     s_rec_stop = true;
     s_st_stop = true;
     s_st_mic_on = false;
+    s_clip_stop = true;
     if (s_hw_ok && s_es) {   /* codec im lang (I2C toi ES8311 duy nhat) */
         esp_err_t e = fd_es8311_voice_mute(s_es, true);
         ESP_LOGD(TAG, "es8311 mute: %s", esp_err_to_name(e));
@@ -1154,6 +1246,58 @@ size_t fd_audio_duplex_write(const int16_t *pcm, size_t n, uint32_t timeout_ms)
 {
     if (!pcm || !n || !s_st_play || !s_st_run || s_st_mic_on) return 0;
     return xStreamBufferSend(s_st_play, pcm, n * 2, pdMS_TO_TICKS(timeout_ms)) / 2;
+}
+
+/* ---------- 5.7.8 Clip PSRAM: API ---------- */
+esp_err_t fd_audio_clip_start(const int16_t *pcm, size_t count, bool loop)
+{
+    ESP_RETURN_ON_FALSE(pcm && count, ESP_ERR_INVALID_ARG, TAG, "clip");
+    ESP_RETURN_ON_ERROR(start_task(), TAG, "start");
+    if (s_st_req || s_st_run) return ESP_ERR_INVALID_STATE;   /* phien Tro ly AI dang mo */
+    fd_audio_clip_stop();
+    fd_audio_say_stop();
+    s_clip_pcm = pcm;
+    s_clip_n = count;
+    s_clip_loop = loop;
+    s_clip_pause = false;
+    s_clip_done = false;
+    s_clip_fed = 0;
+    s_clip_loops = 0;
+    s_clip_stop = false;
+    s_clip_req = true;
+    req_t r = {.pcm = NULL, .count = REQ_CLIP, .id = ++s_clip_id};
+    if (xQueueSend(s_q, &r, pdMS_TO_TICKS(100)) != pdTRUE) {
+        s_clip_req = false;
+        return ESP_ERR_TIMEOUT;
+    }
+    return ESP_OK;
+}
+
+void fd_audio_clip_stop(void)
+{
+    s_clip_stop = true;
+    s_clip_id++;   /* yeu cau con trong hang doi (sau TTS) se bi bo qua, khong doc bo dem cu */
+    for (int i = 0; i < 100 && s_clip_run; i++) vTaskDelay(pdMS_TO_TICKS(10));
+    if (s_clip_run) ESP_LOGW(TAG, "clip: dong cham");
+    s_clip_req = false;
+    s_clip_pcm = NULL;
+    s_clip_n = 0;
+}
+
+void fd_audio_clip_pause(bool on) { s_clip_pause = on; }
+void fd_audio_clip_loop(bool on) { s_clip_loop = on; }
+bool fd_audio_clip_active(void) { return s_clip_req || s_clip_run; }
+bool fd_audio_clip_done(void) { return s_clip_done; }
+uint32_t fd_audio_clip_loops(void) { return s_clip_loops; }
+
+uint32_t fd_audio_clip_pos_samples(void)
+{
+    size_t n = s_clip_n;
+    uint32_t fed = s_clip_fed;
+    uint32_t played = fed > CLIP_DMA_LAT ? fed - CLIP_DMA_LAT : 0;
+    if (!n) return 0;
+    if (s_clip_done) return (uint32_t)n;
+    return (uint32_t)(played % n);
 }
 
 void fd_audio_set_miss_cb(void (*cb)(const char *text)) { s_miss_cb = cb; }
