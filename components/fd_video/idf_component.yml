@@ -1,0 +1,4 @@
+## fd_video (5.7.8): giai ma JPEG nhanh (SIMD ESP32-S3) cho clip Word Hunt + cJSON.
+dependencies:
+  espressif/esp_new_jpeg: "^1.0.2"
+  espressif/cjson: "^1.7.19"

@@ -431,6 +431,60 @@ static int f_en(bvm *vm) { return word_at(vm, 0); }
 static int f_vi(bvm *vm) { return word_at(vm, 1); }
 static int f_ipa(bvm *vm) { return word_at(vm, 2); }   /* 4.9.6: phien am IPA tu kho tu may ("" neu khong co) */
 
+/* 5.7.8 Word Hunt: fd.wid(i) -> ma tu (wid) de ghi ket qua hoc */
+static void cmd_push(uint8_t type, const char *arg);
+
+static int f_wid(bvm *vm)
+{
+    int i = argi(vm, 1, -1);
+    if (i < 0 || i >= s_cfg.nwords) be_raise(vm, "index_error", "tu ngoai khoang");
+    const char *t = s_cfg.words[i].wid;
+    be_pushstring(vm, t ? t : "");
+    be_return(vm);
+}
+
+/* fd.result(i, dung): ghi ket qua hoc cua tu i (nhu Luyen tap) vao outbox, man hinh thuc hien o task LVGL */
+static int f_result(bvm *vm)
+{
+    int i = argi(vm, 1, -1);
+    bool ok = be_top(vm) >= 2 && (be_isbool(vm, 2) ? be_tobool(vm, 2) : argi(vm, 2, 0) != 0);
+    if (i >= 0 && i < s_cfg.nwords) {
+        char a[16];
+        snprintf(a, sizeof(a), "%d:%d", i, ok ? 1 : 0);
+        cmd_push(FD_BERRY_CMD_RESULT, a);
+    }
+    be_return_nil(vm);
+}
+
+/* fd.deck_mode() -> 0 Tat ca, 1 Tu moi them, 2 Ket hop; fd.deck_nsel() -> so bo khi Ket hop; fd.deck_open() -> mo man Bo tu */
+static int f_deck_mode(bvm *vm)
+{
+    const fd_berry_host_t *h = s_cfg.host;
+    be_pushint(vm, h && h->deck_mode ? h->deck_mode() : 0);
+    be_return(vm);
+}
+static int f_deck_nsel(bvm *vm)
+{
+    const fd_berry_host_t *h = s_cfg.host;
+    be_pushint(vm, h && h->deck_nsel ? h->deck_nsel() : 0);
+    be_return(vm);
+}
+static int f_deck_open(bvm *vm) { cmd_push(FD_BERRY_CMD_DECK, NULL); be_return_nil(vm); }
+
+/* fd.setup_get() / fd.setup_set(v): nho lua chon man thiet lap (0..255) qua lan mo man Bo tu (khong luu NVS) */
+static int f_setup_get(bvm *vm)
+{
+    const fd_berry_host_t *h = s_cfg.host;
+    be_pushint(vm, h && h->setup_get ? h->setup_get() : 0);
+    be_return(vm);
+}
+static int f_setup_set(bvm *vm)
+{
+    const fd_berry_host_t *h = s_cfg.host;
+    if (h && h->setup_set) h->setup_set(argi(vm, 1, 0));
+    be_return_nil(vm);
+}
+
 /* 4.9.6 fd.sub(id, chu): dong phu nho (Noto 14, ve duoc IPA) duoi chu chinh, "" = an */
 static int f_sub(bvm *vm)
 {
@@ -1116,6 +1170,107 @@ static int f_qr_hide(bvm *vm)
     be_return_nil(vm);
 }
 
+/* ---------- 5.7.8 Video ngu canh (fd_video qua host) ---------- */
+static const fd_berry_video_t *video_host(void)
+{
+    const fd_berry_host_t *h = s_cfg.host;
+    return h ? h->video : NULL;
+}
+
+/* fd.video_search(tu) */
+static int f_video_search(bvm *vm)
+{
+    const fd_berry_video_t *v = video_host();
+    const char *w = be_top(vm) >= 1 ? be_tostring(vm, 1) : "";
+    if (v && v->search && w) v->search(w);
+    be_return_nil(vm);
+}
+
+/* fd.video_play(i) */
+static int f_video_play(bvm *vm)
+{
+    const fd_berry_video_t *v = video_host();
+    if (v && v->play) v->play(argi(vm, 1, 0));
+    be_return_nil(vm);
+}
+
+static int f_video_pause(bvm *vm)
+{
+    (void)vm;
+    const fd_berry_video_t *v = video_host();
+    if (v && v->pause) v->pause();
+    be_return_nil(vm);
+}
+
+static int f_video_resume(bvm *vm)
+{
+    (void)vm;
+    const fd_berry_video_t *v = video_host();
+    if (v && v->resume) v->resume();
+    be_return_nil(vm);
+}
+
+/* fd.video_loop(bool | 0/1) */
+static int f_video_loop(bvm *vm)
+{
+    const fd_berry_video_t *v = video_host();
+    bool on = be_top(vm) < 1 || be_tobool(vm, 1);
+    if (v && v->loop) v->loop(on);
+    be_return_nil(vm);
+}
+
+static int f_video_stop(bvm *vm)
+{
+    (void)vm;
+    const fd_berry_video_t *v = video_host();
+    if (v && v->stop) v->stop();
+    be_return_nil(vm);
+}
+
+/* 0 nghi, 1 dang tim, 2 co clip, 3 dang tai, 4 dang phat, 5 tam dung, 6 het, 7 loi */
+static int f_video_state(bvm *vm)
+{
+    const fd_berry_video_t *v = video_host();
+    be_pushint(vm, v && v->state ? v->state() : 0);
+    be_return(vm);
+}
+
+static int f_video_count(bvm *vm)
+{
+    const fd_berry_video_t *v = video_host();
+    be_pushint(vm, v && v->count ? v->count() : 0);
+    be_return(vm);
+}
+
+/* fd.video_text(i) / fd.video_title(i) -> chuoi hoac nil */
+static int f_video_text(bvm *vm)
+{
+    const fd_berry_video_t *v = video_host();
+    char t[192];
+    if (!v || !v->text || !v->text(argi(vm, 1, 0), t, sizeof(t))) be_return_nil(vm);
+    be_pushstring(vm, t);
+    be_return(vm);
+}
+
+static int f_video_title(bvm *vm)
+{
+    const fd_berry_video_t *v = video_host();
+    char t[96];
+    if (!v || !v->title || !v->title(argi(vm, 1, 0), t, sizeof(t))) be_return_nil(vm);
+    be_pushstring(vm, t);
+    be_return(vm);
+}
+
+/* fd.video_err() -> ma loi ngan hoac nil */
+static int f_video_err(bvm *vm)
+{
+    const fd_berry_video_t *v = video_host();
+    char t[24];
+    if (!v || !v->err || !v->err(t, sizeof(t))) be_return_nil(vm);
+    be_pushstring(vm, t);
+    be_return(vm);
+}
+
 /* fd.bg(mau) — nen vung choi, task LVGL ap dung luc sync */
 static int f_bg(bvm *vm)
 {
@@ -1144,6 +1299,12 @@ static void reg_module(bvm *vm)
         {"ai_abort", f_ai_abort}, {"ai_text", f_ai_text}, {"ai_state", f_ai_state}, {"ai_level", f_ai_level},
         {"ai_poll", f_ai_poll}, {"ai_config", f_ai_config}, {"bg", f_bg},
         {"qrcode", f_qrcode}, {"qr_hide", f_qr_hide},
+        {"video_search", f_video_search}, {"video_play", f_video_play}, {"video_pause", f_video_pause},
+        {"video_resume", f_video_resume}, {"video_loop", f_video_loop}, {"video_stop", f_video_stop},
+        {"video_state", f_video_state}, {"video_count", f_video_count}, {"video_text", f_video_text},
+        {"video_title", f_video_title}, {"video_err", f_video_err},
+        {"wid", f_wid}, {"result", f_result}, {"deck_mode", f_deck_mode}, {"deck_nsel", f_deck_nsel},
+        {"deck_open", f_deck_open}, {"setup_get", f_setup_get}, {"setup_set", f_setup_set},
     };
     be_newmodule(vm);
     for (size_t i = 0; i < sizeof(F) / sizeof(F[0]); i++) {

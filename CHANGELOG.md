@@ -5,6 +5,11 @@ Build ID (màn _Thông tin_) = 10 ký tự hex đầu (chữ thường) SHA256 c
 
 <!-- Quy ước ghi chú phát hành: một hai câu ngắn, tiếng Việt có dấu, không dùng ký tự đặc biệt như ngoặc kép, gạch chéo, hai chấm, chấm phẩy, gạch nối. -->
 
+## [5.7.8] - 2026-12-25
+
+- Thêm tính năng Video ngữ cảnh để xem các clip ngắn có câu thoại chứa từ đang học.
+- Máy phát hình và tiếng của clip ngay trên màn hình tính năng.
+
 ## [5.7.7] - 2026-12-23
 
 - Khi máy bị gỡ ghép hoặc đăng nhập tài khoản mới, máy xoá kết quả học chưa gửi và dữ liệu học của tài khoản cũ để người dùng mới học lại từ đầu.
