@@ -89,9 +89,9 @@ static const struct {
 
 static int feat_rank(const char *id)
 {
-    static const char *const k[] = {"timer", "shadow", "catch", "balloon-pop"};
-    for (int i = 0; i < 4; i++) if (id && !strcmp(id, k[i])) return i;
-    return 4;
+    static const char *const k[] = {"timer", "shadow", "word-hunt", "assistant", "catch", "balloon-pop"};
+    for (int i = 0; i < 6; i++) if (id && !strcmp(id, k[i])) return i;
+    return 6;
 }
 
 static int feat_cmp(const void *a, const void *b)
@@ -448,7 +448,9 @@ static void feat_tiles_build(void)
         s_ft_lbl[i] = NULL;
     }
     s_ft_n = fd_feature_list(s_ft, FD_FEAT_LIST_MAX);
-    if (s_ft_n > 1) qsort(s_ft, (size_t)s_ft_n, sizeof(s_ft[0]), feat_cmp);
+    /* 5.7.9: may chu quyet dinh thu tu va an hien. list.json giu nguyen danh sach lan dong bo cuoi (dung ca khi offline).
+     * Chi sap xep cuc bo khi chua tung co danh sach tu may chu. */
+    if (!fd_feature_has_list() && s_ft_n > 1) qsort(s_ft, (size_t)s_ft_n, sizeof(s_ft[0]), feat_cmp);
     for (int i = 0; i < s_ft_n; i++) {
         lv_obj_t *b = lv_button_create(s_grid);
         lv_obj_remove_style_all(b);
