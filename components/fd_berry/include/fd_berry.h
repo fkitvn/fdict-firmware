@@ -61,6 +61,7 @@
  *     fd.video_loop(bool) lap lai | fd.video_stop() dung + giai phong bo dem
  *     fd.video_state(): 0 nghi, 1 dang tim, 2 co clip, 3 dang tai, 4 dang phat, 5 tam dung, 6 het, 7 loi
  *     fd.video_count() so clip | fd.video_text(i) cau thoai | fd.video_title(i) ten video | fd.video_err() ma loi / nil
+ *     5.7.10: fd.video_progress() % da tai clip (0..100), -1 = khong biet Content-Length
  *     Chi dat co / hang doi (task fd_video lo mang + giai ma). Firmware cu khong co cac ham nay.
  * Gioi han: bo nho 512 KB (PSRAM), moi lan goi ham script toi da FD_BERRY_FRAME_MS (init FD_BERRY_INIT_MS), qua han
  * -> loi timeout, tro choi dung lai va bao loi. Khong file, mang, os, sys. */
@@ -135,6 +136,7 @@ typedef struct {
     bool (*text)(int idx, char *out, size_t cap);
     bool (*title)(int idx, char *out, size_t cap);
     bool (*err)(char *out, size_t cap);
+    int (*progress)(void);   /* 5.7.10 fd.video_progress(), co the NULL */
 } fd_berry_video_t;
 
 typedef struct {

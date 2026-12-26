@@ -5,6 +5,11 @@ Build ID (màn _Thông tin_) = 10 ký tự hex đầu (chữ thường) SHA256 c
 
 <!-- Quy ước ghi chú phát hành: một hai câu ngắn, tiếng Việt có dấu, không dùng ký tự đặc biệt như ngoặc kép, gạch chéo, hai chấm, chấm phẩy, gạch nối. -->
 
+## [5.7.10] - 2026-12-26
+
+- Thêm fd.video_progress cho biết phần trăm đã tải clip của Video ngữ cảnh.
+- Video ngữ cảnh 1.0.12 chạm vào video để phát hoặc tạm dừng và hiện phần trăm khi đang tải.
+
 ## [5.7.9] - 2026-12-26
 
 - Máy chủ quyết định thứ tự hiển thị các tính năng tải về trên màn hình chính.

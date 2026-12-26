@@ -41,6 +41,7 @@ void fd_video_stop(void);
 /* true khi dang tim / tai / phat / tam dung (giu man hinh sang). */
 bool fd_video_is_active(void);
 int fd_video_state(void);
+int fd_video_progress(void);   /* 5.7.10: % da tai .fdv khi dang tai (0..100), -1 = khong biet */
 int fd_video_clip_count(void);
 int fd_video_clip_index(void);   /* clip dang tai / phat, -1 = chua */
 bool fd_video_clip_text(int idx, char *out, size_t cap);

@@ -1390,6 +1390,7 @@ static const fd_berry_video_t s_berry_video = {
     .search = fd_video_search, .play = fd_video_play, .pause = fd_video_pause, .resume = fd_video_resume,
     .loop = fd_video_set_loop, .stop = berry_video_stop, .state = fd_video_state, .count = fd_video_clip_count,
     .text = fd_video_clip_text, .title = fd_video_clip_title, .err = fd_video_err,
+    .progress = fd_video_progress,
 };
 /* 5.7.8 Word Hunt: Bo tu dang chon + nho Chu de khi mo man Bo tu tu man thiet lap */
 static int s_berry_setup;
