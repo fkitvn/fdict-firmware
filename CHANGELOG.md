@@ -5,6 +5,12 @@ Build ID (màn _Thông tin_) = 10 ký tự hex đầu (chữ thường) SHA256 c
 
 <!-- Quy ước ghi chú phát hành: một hai câu ngắn, tiếng Việt có dấu, không dùng ký tự đặc biệt như ngoặc kép, gạch chéo, hai chấm, chấm phẩy, gạch nối. -->
 
+## [5.7.9] - 2026-12-26
+
+- Máy chủ quyết định thứ tự hiển thị các tính năng tải về trên màn hình chính.
+- Tính năng bị máy chủ ẩn sẽ không còn hiện trên màn hình chính sau khi đồng bộ.
+- Khi mất mạng, máy giữ thứ tự và danh sách tính năng của lần đồng bộ gần nhất.
+
 ## [5.7.8] - 2026-12-25
 
 - Thêm tính năng Video ngữ cảnh để xem các clip ngắn có câu thoại chứa từ đang học.
