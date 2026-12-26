@@ -1261,6 +1261,14 @@ static int f_video_title(bvm *vm)
     be_return(vm);
 }
 
+/* 5.7.10 fd.video_progress() -> 0..100, -1 = khong biet */
+static int f_video_progress(bvm *vm)
+{
+    const fd_berry_video_t *v = video_host();
+    be_pushint(vm, v && v->progress ? v->progress() : -1);
+    be_return(vm);
+}
+
 /* fd.video_err() -> ma loi ngan hoac nil */
 static int f_video_err(bvm *vm)
 {
@@ -1302,7 +1310,7 @@ static void reg_module(bvm *vm)
         {"video_search", f_video_search}, {"video_play", f_video_play}, {"video_pause", f_video_pause},
         {"video_resume", f_video_resume}, {"video_loop", f_video_loop}, {"video_stop", f_video_stop},
         {"video_state", f_video_state}, {"video_count", f_video_count}, {"video_text", f_video_text},
-        {"video_title", f_video_title}, {"video_err", f_video_err},
+        {"video_title", f_video_title}, {"video_progress", f_video_progress}, {"video_err", f_video_err},
         {"wid", f_wid}, {"result", f_result}, {"deck_mode", f_deck_mode}, {"deck_nsel", f_deck_nsel},
         {"deck_open", f_deck_open}, {"setup_get", f_setup_get}, {"setup_set", f_setup_set},
     };

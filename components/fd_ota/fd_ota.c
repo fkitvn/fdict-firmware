@@ -1382,6 +1382,13 @@ int fd_ota_api_get_file(const char *path, const char *dst, int max_bytes)
 int fd_ota_api_get_mem(const char *path, int max_bytes, int timeout_ms, uint8_t **out, int *out_len,
                        bool (*cancel)(void *ctx), void *ctx, int *retry_after)
 {
+    return fd_ota_api_get_mem_prog(path, max_bytes, timeout_ms, out, out_len, cancel, ctx, retry_after, NULL, NULL);
+}
+
+int fd_ota_api_get_mem_prog(const char *path, int max_bytes, int timeout_ms, uint8_t **out, int *out_len,
+                            bool (*cancel)(void *ctx), void *ctx, int *retry_after,
+                            void (*prog)(int got, int total, void *pctx), void *pctx)
+{
     if (out) *out = NULL;
     if (out_len) *out_len = 0;
     if (retry_after) *retry_after = 0;
@@ -1412,6 +1419,7 @@ int fd_ota_api_get_mem(const char *path, int max_bytes, int timeout_ms, uint8_t 
             int cap = len > 0 ? (int)len : (max_bytes < 65536 ? max_bytes : 65536);
             buf = code == 200 ? heap_caps_malloc((size_t)cap + 1, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) : NULL;
             if (code == 200 && !buf) code = -3;
+            if (prog && buf) prog(0, len > 0 ? (int)len : 0, pctx);
             while (buf) {
                 if (cancel && cancel(ctx)) { code = -1; break; }
                 if (tot >= cap) {   /* khong co Content-Length: noi rong toi max_bytes */
@@ -1426,6 +1434,7 @@ int fd_ota_api_get_mem(const char *path, int max_bytes, int timeout_ms, uint8_t 
                 if (r < 0) { code = -1; break; }
                 if (r == 0) { if (!esp_http_client_is_complete_data_received(cl)) code = -1; break; }
                 tot += r;
+                if (prog) prog(tot, len > 0 ? (int)len : 0, pctx);
             }
             if (code == 200 && len > 0 && tot != (int)len) code = -1;
             if (code != 200) { free(buf); buf = NULL; tot = 0; }

@@ -115,6 +115,10 @@ int fd_ota_api_get_file_qt(const char *path, const char *dst, int max_bytes, int
  * -3 het bo nho. Loi HTTP khong hien hop thong bao may chu; 401 -> xoa token. retry_after: header Retry-After (giay). */
 int fd_ota_api_get_mem(const char *path, int max_bytes, int timeout_ms, uint8_t **out, int *out_len,
                        bool (*cancel)(void *ctx), void *ctx, int *retry_after);
+/* 5.7.10: nhu fd_ota_api_get_mem + prog(got, total, ctx) sau moi lan doc (total = Content-Length, <= 0 neu khong co). */
+int fd_ota_api_get_mem_prog(const char *path, int max_bytes, int timeout_ms, uint8_t **out, int *out_len,
+                            bool (*cancel)(void *ctx), void *ctx, int *retry_after,
+                            void (*prog)(int got, int total, void *pctx), void *pctx);
 /* device_id = MAC goc eFuse, 12 hex thuong */
 void fd_ota_get_device_id(char *out, size_t len);
 

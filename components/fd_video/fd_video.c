@@ -54,6 +54,7 @@ static char s_err[24];
 static clip_t *s_clips;            /* PSRAM FD_VIDEO_CLIPS */
 static int s_nclips, s_cur = -1;
 static volatile bool s_pause_req, s_replay, s_loop = true;
+static volatile int s_dl_pct = -1;   /* 5.7.10: % da tai .fdv (0..100), -1 = khong biet Content-Length / chua tai */
 /* bat tay khung (s_mx): task giai ma vao bo != s_shown; LVGL lay s_ready (khi khong dang ghi) lam s_shown */
 static uint8_t *s_fb[2];
 static int s_shown = -1, s_ready = -1, s_writing = -1;
@@ -118,12 +119,23 @@ static void http_err(int code, char *out, size_t n)
 }
 
 /* GET co thu lai khi may chu ban (429 / 503 + Retry-After), dung ngay khi lenh bi thay */
-static int get_mem(const char *path, int max, int timeout_ms, uint32_t gen, uint8_t **out, int *len)
+/* 5.7.10: tien do tai .fdv -> s_dl_pct */
+static void dl_prog(int got, int total, void *ctx)
+{
+    (void)ctx;
+    if (total <= 0) { s_dl_pct = -1; return; }
+    int p = (int)((int64_t)got * 100 / total);
+    s_dl_pct = p < 0 ? 0 : p > 100 ? 100 : p;
+}
+
+static int get_mem(const char *path, int max, int timeout_ms, uint32_t gen, uint8_t **out, int *len, bool progress)
 {
     int code = -1;
     for (int a = 0; a < NET_RETRY; a++) {
         int ra = 0;
-        code = fd_ota_api_get_mem(path, max, timeout_ms, out, len, cancelled, (void *)(uintptr_t)gen, &ra);
+        if (progress) s_dl_pct = 0;
+        code = fd_ota_api_get_mem_prog(path, max, timeout_ms, out, len, cancelled, (void *)(uintptr_t)gen, &ra,
+                                      progress ? dl_prog : NULL, NULL);
         if ((code != 429 && code != 503) || a + 1 >= NET_RETRY) break;
         int wait_ms = (ra < 1 ? 2 : ra > 10 ? 10 : ra) * 1000;
         for (int t = 0; t < wait_ms && gen == s_gen; t += 100) vTaskDelay(pdMS_TO_TICKS(100));
@@ -147,7 +159,7 @@ static void do_search(const cmd_t *c)
     snprintf(path, sizeof(path), "/api/devices/word-hunt/clips?word=%s&limit=%d", enc, FD_VIDEO_CLIPS);
     uint8_t *body = NULL;
     int len = 0;
-    int code = get_mem(path, JSON_MAX, SEARCH_TIMEOUT_MS, c->gen, &body, &len);
+    int code = get_mem(path, JSON_MAX, SEARCH_TIMEOUT_MS, c->gen, &body, &len, false);
     if (c->gen != s_gen) { free(body); return; }
     if (code != 200 || !body) {
         char e[24];
@@ -285,7 +297,8 @@ static void do_play(const cmd_t *c)
     uint8_t *buf = NULL;
     int len = 0;
     int64_t t0 = esp_timer_get_time();
-    int code = get_mem(path, FDV_MAX, STREAM_TIMEOUT_MS, gen, &buf, &len);
+    s_dl_pct = 0;
+    int code = get_mem(path, FDV_MAX, STREAM_TIMEOUT_MS, gen, &buf, &len, true);
     free(path);
     if (gen != s_gen) { free(buf); return; }   /* lenh moi / dung: giai phong ngay */
     if (code != 200 || !buf) {
@@ -500,6 +513,9 @@ bool fd_video_is_active(void)
 }
 
 int fd_video_state(void) { return s_state; }
+
+/* 5.7.10 fd.video_progress(): % da tai clip dang tai (0..100), -1 khi khong co Content-Length. */
+int fd_video_progress(void) { return s_dl_pct; }
 
 int fd_video_clip_count(void)
 {
