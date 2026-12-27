@@ -5,6 +5,10 @@ Build ID (màn _Thông tin_) = 10 ký tự hex đầu (chữ thường) SHA256 c
 
 <!-- Quy ước ghi chú phát hành: một hai câu ngắn, tiếng Việt có dấu, không dùng ký tự đặc biệt như ngoặc kép, gạch chéo, hai chấm, chấm phẩy, gạch nối. -->
 
+## [5.8.1] - 2026-12-27
+
+- Sửa lỗi Video ngữ cảnh và FDict AI bị quay về màn thiết lập mặc định của trò chơi sau khi script gặp lỗi hoặc khi quay lại từ màn báo lỗi.
+
 ## [5.8.0] - 2026-12-27
 
 - Cải thiện cách đo và làm mượt phần trăm pin để pin không tăng hoặc giảm quá nhanh khi sạc hoặc khi tải thay đổi.

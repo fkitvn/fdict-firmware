@@ -537,12 +537,13 @@ static void dlg_close(void)
 static lv_obj_t *s_menu_sc;
 static int32_t s_menu_y;                /* vi tri cuon can khoi phuc sau khi dung lai */
 static void start(void);
-static void go_menu_async(void *a) { (void)a; if (s_body) { s_menu_y = 0; if (s_pkg.plain) show_plain_setup(); else show_menu(); } }
+static void go_menu_async(void *a) { (void)a; if (s_body) { if (s_pkg.direct) { show_home(); return; } s_menu_y = 0; if (s_pkg.plain) show_plain_setup(); else show_menu(); } }   /* 5.8.1: goi direct khong co man thiet lap mac dinh, ve Home */
 static void go_home_async(void *a) { (void)a; show_home(); }
 static void menu_keep_async(void *a)
 {
     (void)a;
     if (!s_body || s_view != V_MENU) return;
+    if (s_pkg.direct) { show_home(); return; }   /* 5.8.1 */
     s_menu_y = s_menu_sc ? lv_obj_get_scroll_y(s_menu_sc) : 0;
     if (s_pkg.plain) show_plain_setup();
     else show_menu();
@@ -2166,7 +2167,11 @@ static bool on_back(void)
         return true;
     }
     if (s_view == V_MENU) { s_menu_y = 0; return false; }
-    if (s_view != V_HOME) { show_menu(); return true; }
+    if (s_view != V_HOME) {   /* 5.8.1: goi direct (loi script, ket thuc van) quay lai thi ve Home */
+        if (s_pkg.direct) { show_home(); return true; }
+        show_menu();
+        return true;
+    }
     return false;
 }
 
