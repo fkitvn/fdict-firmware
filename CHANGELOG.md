@@ -5,6 +5,10 @@ Build ID (màn _Thông tin_) = 10 ký tự hex đầu (chữ thường) SHA256 c
 
 <!-- Quy ước ghi chú phát hành: một hai câu ngắn, tiếng Việt có dấu, không dùng ký tự đặc biệt như ngoặc kép, gạch chéo, hai chấm, chấm phẩy, gạch nối. -->
 
+## [5.8.0] - 2026-12-27
+
+- Cải thiện cách đo và làm mượt phần trăm pin để pin không tăng hoặc giảm quá nhanh khi sạc hoặc khi tải thay đổi.
+
 ## [5.7.10] - 2026-12-26
 
 - Thêm fd.video_progress cho biết phần trăm đã tải clip của Video ngữ cảnh.

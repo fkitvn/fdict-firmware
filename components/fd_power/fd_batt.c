@@ -1,7 +1,9 @@
 /* Doc dien ap pin qua ADC1 oneshot + hieu chuan curve-fitting.
  * Phan cung FNK0104A/B: Vbat -> cau chia 1:2 -> GPIO9 (ADC1_CH8), theo Freenove Sketch_05.1_Battery_Voltage.
- * Timer esp_timer 180 s (khong chay trong task LVGL); UI doc fd_batt_get_pct() trong on_tick (da giu lock LVGL).
- * TP4054: chan CHRG khong noi ve MCU -> khong phat hien dang sac. */
+ * Timer esp_timer 30 s (khong chay trong task LVGL); UI doc fd_batt_get_pct() trong on_tick (da giu lock LVGL).
+ * TP4054: chan CHRG khong noi ve MCU -> khong phat hien dang sac.
+ * 5.8.0: 17 mau cach 200 us, trung binh 9 mau giua (bo mau sut ap do Wi-Fi/loa); EMA 1/8;
+ * % hien thi doi toi da +-1% moi 30 s, chi tang khi muc tieu cao hon it nhat 2%. */
 #include "fd_batt.h"
 #include "sdkconfig.h"
 
@@ -9,13 +11,17 @@
 #include <stdatomic.h>
 #include "esp_log.h"
 #include "esp_timer.h"
+#include "esp_rom_sys.h"
 #include "esp_adc/adc_oneshot.h"
 #include "esp_adc/adc_cali.h"
 #include "esp_adc/adc_cali_scheme.h"
 
 #define TAG "fd_batt"
-#define BATT_SAMPLES 16
-#define BATT_PERIOD_US (180LL * 1000 * 1000)
+#define BATT_SAMPLES 17
+#define BATT_KEEP 9
+#define BATT_SAMPLE_GAP_US 200
+#define BATT_PERIOD_US (30LL * 1000 * 1000)
+#define BATT_LOG_EVERY 6   /* 6 x 30 s = 3 phut */
 
 static adc_oneshot_unit_handle_t s_adc;
 static adc_cali_handle_t s_cali;
@@ -23,11 +29,12 @@ static adc_channel_t s_ch;
 static esp_timer_handle_t s_timer;
 static atomic_int s_mv = -1, s_pct = -1;
 static int s_mv_ema = -1;
+static int s_log_ticks;
 
-/* Duong cong xa Li-ion 1 cell (mV -> %) */
+/* Duong cong xa Li-ion 1 cell duoi tai ESP32-S3 + LCD (mV -> %), thap hon dien ap nghi khoang 80-120 mV */
 static const struct { int mv, pct; } CURVE[] = {
-    {4200, 100}, {4100, 90}, {4000, 79}, {3900, 66}, {3800, 52}, {3750, 42},
-    {3700, 30}, {3650, 20}, {3600, 12}, {3500, 5}, {3300, 0},
+    {4180, 100}, {4080, 90}, {3980, 80}, {3890, 70}, {3810, 60}, {3740, 50},
+    {3680, 40}, {3630, 30}, {3570, 20}, {3480, 10}, {3380, 5}, {3250, 0},
 };
 
 static int mv_to_pct(int mv)
@@ -42,30 +49,71 @@ static int mv_to_pct(int mv)
     return 0;
 }
 
+/* Lay BATT_SAMPLES mau cach nhau BATT_SAMPLE_GAP_US, sap xep, tra ve trung binh BATT_KEEP mau giua (mV tai ADC).
+ * Tra ve -1 neu khong doc duoc mau nao. */
+static int batt_sample_mv(void)
+{
+    int s[BATT_SAMPLES], n = 0;
+    for (int i = 0; i < BATT_SAMPLES; i++) {
+        if (i > 0) esp_rom_delay_us(BATT_SAMPLE_GAP_US);
+        int mv;
+        if (adc_oneshot_get_calibrated_result(s_adc, s_cali, s_ch, &mv) == ESP_OK) s[n++] = mv;
+    }
+    if (n == 0) return -1;
+    for (int i = 1; i < n; i++) {
+        int v = s[i], j = i - 1;
+        while (j >= 0 && s[j] > v) {
+            s[j + 1] = s[j];
+            j--;
+        }
+        s[j + 1] = v;
+    }
+    int keep = n < BATT_KEEP ? n : BATT_KEEP;
+    int start = (n - keep) / 2, sum = 0;
+    for (int i = 0; i < keep; i++) sum += s[start + i];
+    return sum / keep;
+}
+
 static void batt_read(void *arg)
 {
     (void)arg;
-    int sum = 0, n = 0;
-    for (int i = 0; i < BATT_SAMPLES; i++) {
-        int mv;
-        if (adc_oneshot_get_calibrated_result(s_adc, s_cali, s_ch, &mv) == ESP_OK) {
-            sum += mv;
-            n++;
-        }
-    }
-    if (n == 0) {
+    int raw = batt_sample_mv();
+    if (raw < 0) {
         ESP_LOGW(TAG, "batt: doc ADC loi");
         return;
     }
-    int mv = sum / n * CONFIG_FD_BATTERY_DIVIDER / 100;
-    s_mv_ema = (s_mv_ema < 0) ? mv : (s_mv_ema * 3 + mv) / 4;   /* EMA alpha 1/4 */
-    int pct = mv_to_pct(s_mv_ema), old = atomic_load(&s_pct);
-    /* tre +-2%: chi cap nhat khi lech >= 2, hoac cham 0/100 */
-    if (old < 0 || pct - old >= 2 || old - pct >= 2 || pct == 0 || pct == 100) {
-        atomic_store(&s_pct, pct);
+    int mv = raw * CONFIG_FD_BATTERY_DIVIDER / 100;
+    int old = atomic_load(&s_pct);
+    int pct;
+    if (old < 0 || s_mv_ema < 0) {
+        s_mv_ema = mv;                 /* lan doc dau khi khoi dong: nhan ngay */
+        pct = mv_to_pct(s_mv_ema);
+    } else {
+        s_mv_ema = (s_mv_ema * 7 + mv) / 8;   /* EMA alpha 1/8 */
+        int target = mv_to_pct(s_mv_ema);
+        pct = old;
+        if (s_mv_ema <= 3250) {
+            pct = 0;                   /* pin can: bao 0% ngay */
+        } else if (s_mv_ema <= 3300 && target < old) {
+            pct = old - 5;             /* gan can: giam nhanh hon, khong thap hon muc tieu */
+            if (pct < target) pct = target;
+            if (pct < 0) pct = 0;
+        } else if (target >= old + 2) {
+            pct = old + 1;             /* tre tang: chi tang khi muc tieu cao hon it nhat 2% */
+        } else if (target < old) {
+            pct = old - 1;
+        }
+        if (pct > 100) pct = 100;
     }
+    atomic_store(&s_pct, pct);
     atomic_store(&s_mv, s_mv_ema);
-    ESP_LOGI(TAG, "batt: %d mV %d%%", s_mv_ema, atomic_load(&s_pct));
+
+    if (old < 0 || pct != old || ++s_log_ticks >= BATT_LOG_EVERY) {
+        ESP_LOGI(TAG, "batt: %d mV %d%% (muc tieu %d%%)", s_mv_ema, pct, mv_to_pct(s_mv_ema));
+        s_log_ticks = 0;
+    } else {
+        ESP_LOGD(TAG, "batt: %d mV %d%%", s_mv_ema, pct);
+    }
 }
 
 esp_err_t fd_batt_init(void)
@@ -90,7 +138,7 @@ esp_err_t fd_batt_init(void)
     const esp_timer_create_args_t targs = {.callback = batt_read, .arg = NULL, .dispatch_method = ESP_TIMER_TASK,
                                            .name = "batt", .skip_unhandled_events = true};
     if ((err = esp_timer_create(&targs, &s_timer)) != ESP_OK) return err;
-    ESP_LOGI(TAG, "GPIO%d (ADC1_CH%d), chia x%d/100, chu ky 180 s", CONFIG_FD_BATTERY_ADC_GPIO, (int)s_ch,
+    ESP_LOGI(TAG, "GPIO%d (ADC1_CH%d), chia x%d/100, chu ky 30 s", CONFIG_FD_BATTERY_ADC_GPIO, (int)s_ch,
              CONFIG_FD_BATTERY_DIVIDER);
     return esp_timer_start_periodic(s_timer, BATT_PERIOD_US);
 }

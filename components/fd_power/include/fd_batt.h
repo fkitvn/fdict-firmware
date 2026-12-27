@@ -5,7 +5,7 @@
 extern "C" {
 #endif
 
-/* Khoi dong ADC + timer doc pin moi 180 s (doc lan dau ngay). Khong lam gi neu FD_BATTERY_ENABLE=n. */
+/* Khoi dong ADC + timer doc pin moi 30 s (doc lan dau ngay). Khong lam gi neu FD_BATTERY_ENABLE=n. */
 esp_err_t fd_batt_init(void);
 /* % pin da lam muot (0..100), -1 neu tat / chua doc duoc. */
 int fd_batt_get_pct(void);
