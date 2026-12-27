@@ -320,6 +320,7 @@ en:
   DECK_CONFIG: Deck settings
   NEW_ADDED: Newly added
   COMBINED: Combined
+  SPACED_REP: Spaced repetition
   COMBINED_N: 'Combined (%d collections)'
   DECK_PICK_N: 'Selected %d/%d'
   DECK_PICK_ALL: 'Select all'

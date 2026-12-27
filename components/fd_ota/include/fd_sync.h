@@ -128,6 +128,7 @@ typedef enum {
     FD_SYNC_PICK_ALL = 0,       /* Tat ca */
     FD_SYNC_PICK_NEW = 1,       /* Tu moi them (status = 0) */
     FD_SYNC_PICK_COMBINED = 2,  /* Ket hop: cac bo tu da chon */
+    FD_SYNC_PICK_SRS = 3,       /* Lap lai ngat quang: moi bo tu, uu tien tu lau chua hoc nhat */
 } fd_sync_pick_mode_t;
 
 typedef struct {

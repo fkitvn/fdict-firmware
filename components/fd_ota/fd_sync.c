@@ -59,6 +59,7 @@ typedef struct {
     char en[FD_FC_WORD_LEN], ipa[FD_FC_IPA_LEN], vi[FD_FC_MEAN_LEN];
     char pos[24];   /* 2.3.5: loai tu (noun/verb/...) tu store.tsv */
     uint8_t streak_spell;   /* 4.5.3 Chinh ta */
+    uint32_t lr;            /* Lap lai ngat quang: so thu tu lan hoc gan nhat tren may (0 = chua hoc) */
 } word_t;
 
 static SemaphoreHandle_t s_mx;    /* kho (s_w, file store.tsv) + s_st */
@@ -179,7 +180,7 @@ static void nvs_save_pick(void)
 static void nvs_load_pick(nvs_handle_t h)
 {
     uint8_t m = 0;
-    if (nvs_get_u8(h, "pk_mode", &m) == ESP_OK && m <= (uint8_t)FD_SYNC_PICK_COMBINED)
+    if (nvs_get_u8(h, "pk_mode", &m) == ESP_OK && m <= (uint8_t)FD_SYNC_PICK_SRS)
         s_pk_mode = (fd_sync_pick_mode_t)m;
     char buf[FD_SYNC_MAX_COLS * FD_SYNC_WID_LEN];
     size_t len = sizeof(buf);
@@ -267,7 +268,7 @@ int fd_sync_pick_sel(char out[][FD_SYNC_WID_LEN], int cap)
 
 void fd_sync_pick_set_mode(fd_sync_pick_mode_t mode)
 {
-    if (mode > FD_SYNC_PICK_COMBINED) mode = FD_SYNC_PICK_ALL;
+    if (mode > FD_SYNC_PICK_SRS) mode = FD_SYNC_PICK_ALL;
     lock();
     fd_sync_pick_mode_t prev = s_pk_mode;
     s_pk_mode = mode;
@@ -308,7 +309,7 @@ void fd_sync_pick_toggle_col(int col_idx)
 
 void fd_sync_pick_set(fd_sync_pick_mode_t mode, const char ids[][FD_SYNC_WID_LEN], int n)
 {
-    if (mode > FD_SYNC_PICK_COMBINED) mode = FD_SYNC_PICK_ALL;
+    if (mode > FD_SYNC_PICK_SRS) mode = FD_SYNC_PICK_ALL;
     lock();
     s_pk_mode = mode;
     s_pk_nsel = 0;
@@ -500,6 +501,79 @@ static word_t *find_word(const char *id)
     return NULL;
 }
 
+/* ---------- Lap lai ngat quang: lan hoc gan nhat cua tung tu (cuc bo, ben vung) ----------
+ * Moi lan tu duoc hoc tren may (ket qua quiz/pos/spell/card/sen/cloze/hear, hoac the Lat tu duoc hien) gan cho tu
+ * so thu tu tang dan s_lr_seq (khong phu thuoc dong ho, van dung khi chua co gio). 0 = chua hoc.
+ * File /data/sync/last_review.log: moi dong "wid<TAB>seq", dong sau ghi de dong truoc; nen khi > 64 KB. */
+#define LRLOG       SDIR "/last_review.log"
+#define LRLOG_TMP   SDIR "/last_review.tmp"
+static uint32_t s_lr_seq;
+
+static void lr_replay_locked(void)
+{
+    s_lr_seq = 0;
+    for (int i = 0; i < s_nw; i++) s_w[i].lr = 0;
+    FILE *f = fopen(LRLOG, "r");
+    if (!f) return;
+    char line[64];
+    while (fgets(line, sizeof(line), f)) {
+        char *tab = strchr(line, '\t');
+        if (!tab) continue;
+        *tab = 0;
+        uint32_t seq = (uint32_t)strtoul(tab + 1, NULL, 10);
+        if (!seq || !is_wid(line)) continue;
+        if (seq > s_lr_seq) s_lr_seq = seq;
+        word_t *w = find_word(line);
+        if (w && seq > w->lr) w->lr = seq;
+    }
+    fclose(f);
+}
+
+/* Goi khi dang giu lock. Tra seq vua gan (0 neu khong thay tu). */
+static uint32_t lr_touch_locked(const char *wid)
+{
+    word_t *w = wid ? find_word(wid) : NULL;
+    if (!w) return 0;
+    if (s_lr_seq < 0xFFFFFFFFu) s_lr_seq++;
+    w->lr = s_lr_seq;
+    return s_lr_seq;
+}
+
+static void lr_compact(void)
+{
+    if (!s_mx) return;
+    lock();
+    FILE *f = fopen(LRLOG_TMP, "w");
+    bool ok = f != NULL;
+    for (int i = 0; ok && i < s_nw; i++) {
+        if (!s_w[i].lr) continue;
+        if (fprintf(f, "%s\t%lu\n", s_w[i].id, (unsigned long)s_w[i].lr) < 0) ok = false;
+    }
+    if (f) {
+        ok = fflush(f) == 0 && ok;
+        ok = fsync(fileno(f)) == 0 && ok;
+        ok = fclose(f) == 0 && ok;
+    }
+    if (ok) ok = rename(LRLOG_TMP, LRLOG) == 0;
+    if (!ok) unlink(LRLOG_TMP);
+    unlock();
+}
+
+/* Ghi noi tiep (goi khi KHONG giu lock). */
+static void lr_append(const char *wid, uint32_t seq)
+{
+    if (!seq || !wid) return;
+    mkdir(SDIR, 0775);
+    FILE *f = fopen(LRLOG, "a");
+    if (!f) return;
+    fprintf(f, "%s\t%lu\n", wid, (unsigned long)seq);
+    fflush(f);
+    fsync(fileno(f));
+    long sz = ftell(f);
+    fclose(f);
+    if (sz > 65536) lr_compact();
+}
+
 static void replay_events(void);
 
 /* Doc store.tsv vao RAM (giu khoa). false = khong co / hong (kho rong). */
@@ -623,6 +697,7 @@ static bool load_store_locked(void)
     s_st.topics = topics_count(topics);
     views_replay_locked();
     replay_events();
+    lr_replay_locked();
     ESP_LOGI(TAG, "kho: %d tu, %d cau, %d bo", s_nw, ns, nc);
     return true;
 }
@@ -790,7 +865,9 @@ static void write_event(const char *line, const char *wid, const char *kind, boo
     if (ok) s_st.pending++;
     word_t *w = find_word(wid);
     if (w) apply_review(w, kind, correct);
+    uint32_t lr = lr_touch_locked(wid);   /* Lap lai ngat quang: tu vua duoc hoc */
     unlock();
+    lr_append(wid, lr);
     if (!ok) ESP_LOGW(TAG, "khong ghi duoc ket qua vao outbox");
 }
 
@@ -1471,6 +1548,8 @@ static int order_words(ord_t *o, int cap, bool filt)
         uint64_t seen = s_w[i].seen > 255 ? 255 : s_w[i].seen;
         uint64_t sub = s_st.prio_new ? (uint64_t)(0xFFFFFFFFu - s_w[i].ca) : (uint64_t)esp_random();
         o[n].key = (unl << 56) | (seen << 48) | ((sub & 0xFFFFFFFFull) << 16) | (esp_random() & 0xFFFF);
+        /* Lap lai ngat quang: hoc lau nhat truoc (lr nho truoc, 0 = chua hoc), roi thu tu cu. */
+        if (s_pk_mode == FD_SYNC_PICK_SRS) o[n].key = ((uint64_t)s_w[i].lr << 32) | (o[n].key >> 32);
         o[n].idx = i;
         n++;
     }
@@ -1574,7 +1653,9 @@ void fd_sync_card_seen(const char *wid)
     word_t *w = find_word(wid);
     bool hit = w != NULL;
     if (hit && w->views < 65535) w->views++;
+    uint32_t lr = hit ? lr_touch_locked(wid) : 0;   /* Lap lai ngat quang: the vua duoc xem */
     unlock();
+    lr_append(wid, lr);
     if (!hit) return;
     mkdir(SDIR, 0775);
     FILE *f = fopen(VLOG, "a");
@@ -1598,6 +1679,7 @@ static int order_cards(ord_t *o, int cap)
         uint64_t unl = (s_st.prio_unl && s_w[i].st == 2) ? 1 : 0;
         uint64_t sub = s_st.prio_new ? (uint64_t)(0xFFFFFFFFu - s_w[i].ca) : (uint64_t)esp_random();
         o[n].key = (views << 56) | (unl << 48) | ((sub & 0xFFFFFFFFull) << 16) | (esp_random() & 0xFFFF);
+        if (s_pk_mode == FD_SYNC_PICK_SRS) o[n].key = ((uint64_t)s_w[i].lr << 32) | (o[n].key >> 32);
         o[n].idx = i;
         n++;
     }
@@ -1692,6 +1774,7 @@ int fd_sync_build_sentences(fd_sen_ex_t *out, char (*wid)[FD_SYNC_WID_LEN], int 
             seen++;
             int slot;
             if (got < cap) slot = got++;
+            else if (s_pk_mode == FD_SYNC_PICK_SRS) break;   /* Lap lai ngat quang: khong thay ngau nhien, giu tu hoc lau nhat */
             else {
                 int r = rnd(seen);
                 if (r >= cap) continue;
@@ -1702,6 +1785,7 @@ int fd_sync_build_sentences(fd_sen_ex_t *out, char (*wid)[FD_SYNC_WID_LEN], int 
             used = true;
         }
         if (used && w->seen < 0xFFFF) w->seen++;
+        if (s_pk_mode == FD_SYNC_PICK_SRS && got >= cap) break;
     }
     if (f) fclose(f);
     unlock();
@@ -1847,9 +1931,12 @@ int fd_sync_build_spell(fd_spell_word_t *out, int cap)
     }
     unlock();
     free(o);
-    for (int i = n - 1; i > 0; i--) {
-        int j = rnd(i + 1);
-        fd_spell_word_t t = out[i]; out[i] = out[j]; out[j] = t;
+    /* Lap lai ngat quang: giu thu tu hoc lau nhat truoc (man Chinh ta co the chi lay s_cnt tu dau). */
+    if (s_pk_mode != FD_SYNC_PICK_SRS) {
+        for (int i = n - 1; i > 0; i--) {
+            int j = rnd(i + 1);
+            fd_spell_word_t t = out[i]; out[i] = out[j]; out[j] = t;
+        }
     }
     return n;
 }
@@ -1933,6 +2020,7 @@ fd_study_err_t fd_sync_build_cloze_quiz(fd_study_session_t *s, int n)
             seen++;
             int slot;
             if (s->n < n) slot = s->n++;
+            else if (s_pk_mode == FD_SYNC_PICK_SRS) break;   /* Lap lai ngat quang: khong thay ngau nhien, giu tu hoc lau nhat */
             else {
                 int r = rnd(seen);
                 if (r >= n) continue;
@@ -1942,6 +2030,7 @@ fd_study_err_t fd_sync_build_cloze_quiz(fd_study_session_t *s, int n)
             used = true;
         }
         if (used && w->seen < 0xFFFF) w->seen++;
+        if (s_pk_mode == FD_SYNC_PICK_SRS && s->n >= n) break;
     }
     if (f) fclose(f);
     unlock();
@@ -1973,6 +2062,9 @@ void fd_sync_clear_account_data(void)
     unlink(STORE_TMP);
     unlink(VLOG);
     unlink(VLOG_TMP);
+    unlink(LRLOG);
+    unlink(LRLOG_TMP);
+    s_lr_seq = 0;
     if (s_mx) {
         s_nw = 0;
         s_nc = 0;

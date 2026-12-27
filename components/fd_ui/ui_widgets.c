@@ -500,11 +500,11 @@ static void deck_open_cb(lv_event_t *e)
 void ui_setup_deck(lv_obj_t *sc, void (*refresh)(void *))
 {
     (void)refresh;
-    static const char *const MD[] = {"ALL", "NEW_ADDED", "COMBINED"};
+    static const char *const MD[] = {"ALL", "NEW_ADDED", "COMBINED", "SPACED_REP"};
     fd_sync_pick_t p;
     fd_sync_pick_get(&p);
     int md = (int)p.mode;
-    if (md < 0 || md > 2) md = 0;
+    if (md < 0 || md > (int)FD_SYNC_PICK_SRS) md = 0;
     bool por = setup_portrait();
     int32_t bh = por ? 36 : 34;
 

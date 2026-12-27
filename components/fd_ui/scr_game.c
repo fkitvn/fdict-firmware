@@ -1400,7 +1400,7 @@ static int berry_deck_mode(void)
     fd_sync_pick_t p;
     fd_sync_pick_get(&p);
     int md = (int)p.mode;
-    return md >= 0 && md <= 2 ? md : 0;
+    return md >= 0 && md <= (int)FD_SYNC_PICK_SRS ? md : 0;   /* 3 = Lap lai ngat quang */
 }
 static int berry_deck_nsel(void)
 {

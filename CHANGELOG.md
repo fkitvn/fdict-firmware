@@ -5,6 +5,12 @@ Build ID (màn _Thông tin_) = 10 ký tự hex đầu (chữ thường) SHA256 c
 
 <!-- Quy ước ghi chú phát hành: một hai câu ngắn, tiếng Việt có dấu, không dùng ký tự đặc biệt như ngoặc kép, gạch chéo, hai chấm, chấm phẩy, gạch nối. -->
 
+## [5.8.2] - 2026-12-27
+
+- Thêm chế độ Bộ từ Lặp lại ngắt quãng ưu tiên từ chưa học và từ lâu chưa học trên toàn bộ bộ sưu tập, lưu thứ tự lần học bền vững trên máy.
+- Màn hình thiết lập Bộ từ chia thành hai bước, bước một chọn một trong bốn chế độ xếp dọc, bước hai chỉ chọn bộ từ khi chọn Kết hợp, với mũi tên tiếp và quay lại mảnh hơn.
+- Hàm fd.deck_mode trả đúng chế độ Lặp lại ngắt quãng cho các gói tính năng tải về.
+
 ## [5.8.1] - 2026-12-27
 
 - Sửa lỗi Video ngữ cảnh và FDict AI bị quay về màn thiết lập mặc định của trò chơi sau khi script gặp lỗi hoặc khi quay lại từ màn báo lỗi.
