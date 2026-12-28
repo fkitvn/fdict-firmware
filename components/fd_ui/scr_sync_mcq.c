@@ -48,7 +48,7 @@ static void mcq_say(const char *t)
     ui_pron_say_cfg(t, &c);
 }
 
-/* Dien tu: nut loa tron 32 px mau nhan luon hien giua hang tren (tien do | loa | diem) -> doc ca cau day du (da dien tu dung). */
+/* Dien tu: nut loa tron 40 px mau nhan (giong Sap xep cau) luon hien, can giua o day vung de bai (duoi cau, tren 4 dap an) -> doc ca cau day du (da dien tu dung). */
 static const char *cloze_full(const fd_study_q_t *q)
 {
     if (q->sen[0]) return q->sen;
@@ -250,24 +250,6 @@ static void show_quiz(void)
     lv_label_set_text_fmt(pg, _("QUIZ_QUESTION_N_OF"), s_pos + 1, s_sess->n);
     lv_obj_t *sc = label(top, "", NULL, FD_COLOR_PRIMARY_TEXT);
     lv_label_set_text_fmt(sc, _("QUIZ_SCORE"), s_score);
-    /* Dien tu: loa luon hien, nam giua hang tren -> khong chiem be ngang/chieu doc cua cau dai ben duoi.
-     * 32 px trong hang 32 px (them 8 px so voi 24 px; Phan loai tu giu hang 24 px). */
-    if (s_kind == MCQ_CLOZE && cloze_full(q)[0]) {
-        lv_obj_set_height(top, 32);
-        lv_obj_t *spk = lv_button_create(top);
-        lv_obj_set_size(spk, 32, 32);
-        lv_obj_set_style_radius(spk, LV_RADIUS_CIRCLE, 0);
-        lv_obj_set_style_pad_all(spk, 0, 0);
-        lv_obj_set_style_bg_color(spk, lv_color_hex(FD_COLOR_PRIMARY), 0);
-        lv_obj_set_style_bg_color(spk, lv_color_hex(FD_COLOR_PRIMARY_DARK), LV_STATE_PRESSED);
-        lv_obj_set_style_shadow_width(spk, 0, 0);
-        lv_obj_set_ext_click_area(spk, 6);
-        lv_obj_add_event_cb(spk, cloze_spk_cb, LV_EVENT_CLICKED, NULL);
-        lv_obj_t *si = label(spk, LV_SYMBOL_VOLUME_MAX, &fd_font_mont_24, FD_COLOR_ON_PRIMARY);
-        lv_obj_center(si);
-        lv_obj_move_to_index(spk, 1);   /* tien do | loa | diem; SPACE_BETWEEN -> loa o giua */
-    }
-
     lv_obj_t *pr = lv_obj_create(s_body);
     lv_obj_remove_style_all(pr);
     lv_obj_set_width(pr, lv_pct(100));
@@ -278,6 +260,23 @@ static void show_quiz(void)
     lv_obj_set_width(pl, lv_pct(100));
     lv_obj_set_style_text_align(pl, LV_TEXT_ALIGN_CENTER, 0);
     lv_label_set_long_mode(pl, LV_LABEL_LONG_WRAP);
+    /* Dien tu: loa 40 px luon hien (ca truoc va sau khi tra loi), noi khoi layout, can giua day vung de bai;
+     * chua 44 px pad duoi de cau dai khong de len loa (cau qua dai thi vung de bai cuon duoc, loa dung yen). */
+    if (s_kind == MCQ_CLOZE && cloze_full(q)[0]) {
+        lv_obj_set_style_pad_bottom(pr, 44, 0);
+        lv_obj_t *spk = lv_button_create(pr);
+        lv_obj_set_floating(spk, true);
+        lv_obj_set_size(spk, 40, 40);
+        lv_obj_set_style_radius(spk, LV_RADIUS_CIRCLE, 0);
+        lv_obj_set_style_pad_all(spk, 0, 0);
+        lv_obj_set_style_bg_color(spk, lv_color_hex(FD_COLOR_PRIMARY), 0);
+        lv_obj_set_style_bg_color(spk, lv_color_hex(FD_COLOR_PRIMARY_DARK), LV_STATE_PRESSED);
+        lv_obj_set_style_shadow_width(spk, 0, 0);
+        lv_obj_add_event_cb(spk, cloze_spk_cb, LV_EVENT_CLICKED, NULL);
+        lv_obj_t *si = label(spk, LV_SYMBOL_VOLUME_MAX, &fd_font_mont_24, FD_COLOR_ON_PRIMARY);
+        lv_obj_center(si);
+        lv_obj_align(spk, LV_ALIGN_BOTTOM_MID, 0, 44);   /* BOTTOM_MID tinh theo vung noi dung -> +44 = sat day vung de bai */
+    }
     if (s_kind == MCQ_POS && q->ipa[0]) label(pr, q->ipa, NULL, FD_COLOR_PRIMARY_TEXT);
     if (s_kind == MCQ_POS && s_said_pos != s_pos) { s_said_pos = s_pos; mcq_say(q->prompt); }   /* Phan loai tu: doc tu de bai */
 
