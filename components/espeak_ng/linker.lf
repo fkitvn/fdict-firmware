@@ -1,0 +1,15 @@
+# FDict: ~105 KB bien tinh (.bss) cua espeak-ng (synthesize.c 51 KB, wavegen.c 23 KB, translate.c 11 KB, ...)
+# -> PSRAM, khong chiem SRAM noi (LVGL/Wi-Fi). Can CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY=y (da bat).
+[scheme:fd_espeak_extram]
+entries:
+    if SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY = y:
+        bss -> extern_ram
+        common -> extern_ram
+    else:
+        bss -> dram0_bss
+        common -> dram0_bss
+
+[mapping:espeak_ng]
+archive: libespeak_ng.a
+entries:
+    * (fd_espeak_extram)

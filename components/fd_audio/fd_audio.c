@@ -350,7 +350,8 @@ static void play_chime(void)
     write_mono(s_chime, 2 * CHIME_PER);
 }
 
-/* TTS (Pico) ngay trong task am thanh (khong chan LVGL); loi -> chuong. Bo dem PCM o PSRAM (malloc lon). */
+/* TTS (Pico; 5.8.4: tieng Anh sanoTTS o task fd_sano) goi tu task am thanh (khong chan LVGL); loi -> chuong.
+ * Bo dem PCM o PSRAM (malloc lon). */
 static void say_text_speed(const char *text, int speed_pct)
 {
     int16_t *pcm = NULL;
@@ -367,8 +368,10 @@ static void say_text_speed(const char *text, int speed_pct)
 static void say_text(const char *text) { say_text_speed(text, 100); }
 
 /* Pico chi nhan khoang 60 byte moi lan. Cat o dau cau hoac khoang trang, khong cat giua tu / UTF-8.
- * Tong hop manh sau trong luc phat manh truoc de khong ngat tieng giua cau. */
-#define SAY_CHUNK 56
+ * Tong hop manh sau trong luc phat manh truoc de khong ngat tieng giua cau.
+ * 5.8.4: sanoTTS (tieng Anh) nhan ca cau (fd_tts_chunk_max() = 240): cat o dau cau DAU TIEN (>= 16 byte) de cau
+ * dau phat som, cau sau tong hop trong luc phat cau truoc. */
+#define SAY_CHUNK_BUF (FD_TTS_CHUNK_SANO + 8)
 
 static int utf8_w(unsigned char c)
 {
@@ -382,15 +385,21 @@ static int chunk_len(const char *p, bool *sent_end)
 {
     *sent_end = false;
     if (!p || !*p) return 0;
+    const int lim = fd_tts_chunk_max();
+    const bool whole = lim > FD_TTS_CHUNK_PICO;   /* sanoTTS: dung o cau dau tien */
     int n = 0, end = 0, sp = 0, se = 0;
     while (p[n]) {
         unsigned char c = (unsigned char)p[n];
         int w = utf8_w(c);
-        if (n + w > SAY_CHUNK) break;
+        if (n + w > lim) break;
         n += w;
         end = n;
         if (c == ' ' || c == '\t' || c == '\n') sp = n;
-        if (c == '.' || c == '!' || c == '?') se = n;
+        if (c == '.' || c == '!' || c == '?') {
+            se = n;
+            unsigned char nx = (unsigned char)p[n];
+            if (whole && n >= 16 && (nx == ' ' || nx == '\n' || nx == '\t')) { *sent_end = true; return se; }
+        }
     }
     if (!p[end]) return end;
     if (se >= 16) { *sent_end = true; return se; }
@@ -420,7 +429,7 @@ static bool synth_chunk(fd_tts_job_t *job, const char *chunk, int speed_pct, int
     *n = 0;
     if (fd_tts_job_start(job, chunk, speed_pct) != ESP_OK) return false;
     if (pump_now) {
-        while (!fd_tts_job_pump(job) && !out_aborted()) {}
+        while (!fd_tts_job_wait(job, 10) && !out_aborted()) {}
         if (out_aborted()) { fd_tts_job_abort(job); return false; }
         if (fd_tts_job_take(job, pcm, n) != ESP_OK || !*n) { fd_tts_job_abort(job); return false; }
     }
@@ -431,7 +440,7 @@ static void play_long(char *text, int speed_pct)
 {
     static const int16_t gap[800] = {0};   /* ~50 ms chi o dau cau, khi manh sau da san sang */
     const char *p = text ? text : "";
-    char cur[64];
+    char cur[SAY_CHUNK_BUF];
     bool cur_sent = false;
     p = take_chunk(p, cur, sizeof(cur), &cur_sent);
     if (!cur[0]) return;
@@ -444,7 +453,7 @@ static void play_long(char *text, int speed_pct)
         return;
     }
     while (!out_aborted()) {
-        char nxt[64];
+        char nxt[SAY_CHUNK_BUF];
         bool nxt_sent = false;
         const char *np = take_chunk(p, nxt, sizeof(nxt), &nxt_sent);
         bool have = nxt[0] != 0;
@@ -460,7 +469,7 @@ static void play_long(char *text, int speed_pct)
         if (!have) return;
         p = np;
         if (!fd_tts_job_done(&nxt_job)) {
-            while (!fd_tts_job_pump(&nxt_job) && !out_aborted()) {}
+            while (!fd_tts_job_wait(&nxt_job, 10) && !out_aborted()) {}
         }
         if (out_aborted()) { fd_tts_job_abort(&nxt_job); return; }
         if (fd_tts_job_take(&nxt_job, &pcm, &n) != ESP_OK || !n) {

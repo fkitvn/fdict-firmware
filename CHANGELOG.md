@@ -5,6 +5,11 @@ Build ID (màn _Thông tin_) = 10 ký tự hex đầu (chữ thường) SHA256 c
 
 <!-- Quy ước ghi chú phát hành: một hai câu ngắn, tiếng Việt có dấu, không dùng ký tự đặc biệt như ngoặc kép, gạch chéo, hai chấm, chấm phẩy, gạch nối. -->
 
+## [5.8.4] - 2026-12-28
+
+- Nâng cấp giọng đọc tiếng Anh ngoại tuyến sang sanoTTS kết hợp espeak để phát âm tự nhiên và mượt hơn cho cả từ đơn và câu dài, tự động dự phòng về Pico khi cần.
+- Tiếng Pháp vẫn dùng giọng đọc Pico như trước.
+
 ## [5.8.3] - 2026-12-28
 
 - Sắp xếp lại hàng 2 màn hình chính theo thứ tự Sắp xếp câu, Nghe, Điền từ.

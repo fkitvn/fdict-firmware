@@ -9,6 +9,9 @@
 #include "esp_rom_crc.h"
 #include "esp_timer.h"
 #include "picoapi.h"
+#if FD_TTS_HAS_SANO
+#include "fd_tts_sano.h"
+#endif
 
 static const char *TAG = "fd_tts";
 
@@ -22,6 +25,8 @@ static const char *TAG = "fd_tts";
 #define TRIM_TH   300
 #define JOB_STARTED 1
 #define JOB_DONE    4
+#define JOB_SANO    16   /* 5.8.4: viec chay tren sanoTTS (task fd_sano), khong phai Pico */
+#define SANO_FAIL_MAX 3   /* loi lien tiep -> tat sanoTTS den lan khoi dong sau, dung Pico */
 
 /* 23/10: du lieu giong o phan vung flash 'voice' (tools/mk_voice.py), mmap - khong sao chep vao RAM.
  * Byte 32..35 (sau header 32 B): ma ngon ngu ASCII 2 ky tu + \0\0 (vd "en\0\0", "fr\0\0"). */
@@ -115,8 +120,32 @@ const unsigned char *fd_pico_embedded(const char *name, unsigned int *size)
     return a;
 }
 
+#if FD_TTS_HAS_SANO
+static int s_sano_fail;
+
+/* 5.8.4: tieng Anh -> sanoTTS (khoi tao nen trong task fd_sano); tieng Phap van Pico. */
+static bool sano_on(void)
+{
+    return !fd_tts_is_fr() && s_sano_fail < SANO_FAIL_MAX && fd_tts_sano_ready();
+}
+
+int fd_tts_chunk_max(void)
+{
+    return sano_on() ? FD_TTS_CHUNK_SANO : FD_TTS_CHUNK_PICO;
+}
+#else
+int fd_tts_chunk_max(void)
+{
+    return FD_TTS_CHUNK_PICO;
+}
+#endif
+
 esp_err_t fd_tts_init(void)
 {
+#if FD_TTS_HAS_SANO
+    if (!s_tried && !fd_tts_is_fr()) fd_tts_sano_start();
+#endif
+    /* nen, khong chan; Pico van nap de du phong */
     if (s_tried) return s_ok ? ESP_OK : ESP_FAIL;
     s_tried = true;
     int64_t t0 = esp_timer_get_time();
@@ -162,18 +191,35 @@ void fd_tts_job_init(fd_tts_job_t *job)
 void fd_tts_job_abort(fd_tts_job_t *job)
 {
     if (!job) return;
+#if FD_TTS_HAS_SANO
+    if (job->flags & JOB_SANO) fd_tts_sano_cancel();   /* dang chay hoac xong ma chua lay: huy + bo ket qua */
+    else
+#endif
     if ((job->flags & JOB_STARTED) && !(job->flags & JOB_DONE) && s_ok && s_eng) pico_resetEngine(s_eng, PICO_RESET_SOFT);
     if (job->buf) heap_caps_free(job->buf);
     memset(job, 0, sizeof(*job));
 }
 
-esp_err_t fd_tts_job_start(fd_tts_job_t *job, const char *text, int speed_pct)
+#if FD_TTS_HAS_SANO
+static esp_err_t job_start(fd_tts_job_t *job, const char *text, int speed_pct, bool allow_sano)
+#else
+static esp_err_t job_start(fd_tts_job_t *job, const char *text, int speed_pct)
+#endif
 {
     if (!job) return ESP_ERR_INVALID_ARG;
     fd_tts_job_abort(job);
     if (!text) return ESP_ERR_INVALID_ARG;
     if (speed_pct < 50) speed_pct = 50;
     if (speed_pct > 200) speed_pct = 200;
+#if FD_TTS_HAS_SANO
+    job->speed = speed_pct;
+    if (allow_sano && sano_on() && fd_tts_sano_submit(text, speed_pct) == ESP_OK) {
+        snprintf(job->src, sizeof(job->src), "%s", text);   /* ban sao ngan (log) */
+        job->err = ESP_OK;
+        job->flags = JOB_STARTED | JOB_SANO;
+        return ESP_OK;
+    }
+#endif
     char in[TEXT_MAX + 2];
     size_t k = 0;
     const bool fr = fd_tts_is_fr();
@@ -205,6 +251,15 @@ esp_err_t fd_tts_job_start(fd_tts_job_t *job, const char *text, int speed_pct)
     return ESP_OK;
 }
 
+esp_err_t fd_tts_job_start(fd_tts_job_t *job, const char *text, int speed_pct)
+{
+#if FD_TTS_HAS_SANO
+    return job_start(job, text, speed_pct, true);
+#else
+    return job_start(job, text, speed_pct);
+#endif
+}
+
 bool fd_tts_job_done(const fd_tts_job_t *job)
 {
     return !job || !(job->flags & JOB_STARTED) || (job->flags & JOB_DONE);
@@ -214,6 +269,12 @@ bool fd_tts_job_pump(fd_tts_job_t *job)
 {
     if (!job || !(job->flags & JOB_STARTED) || (job->flags & JOB_DONE)) return true;
     if (job->err != ESP_OK) { job->flags |= JOB_DONE; return true; }
+#if FD_TTS_HAS_SANO
+    if (job->flags & JOB_SANO) {   /* khong chan: goi xen giua cac lan ghi I2S */
+        if (fd_tts_sano_poll(0)) job->flags |= JOB_DONE;
+        return (job->flags & JOB_DONE) != 0;
+    }
+#endif
     pico_Int16 sent = 0, got = 0, type = 0;
     pico_Status st = PICO_OK;
     if (job->left > 0) {
@@ -276,12 +337,49 @@ bool fd_tts_job_pump(fd_tts_job_t *job)
     return false;
 }
 
+bool fd_tts_job_wait(fd_tts_job_t *job, uint32_t wait_ms)
+{
+    if (!job || !(job->flags & JOB_STARTED) || (job->flags & JOB_DONE)) return true;
+#if FD_TTS_HAS_SANO
+    if (job->flags & JOB_SANO) {
+        if (fd_tts_sano_poll(wait_ms)) job->flags |= JOB_DONE;
+        return (job->flags & JOB_DONE) != 0;
+    }
+#else
+    (void)wait_ms;
+#endif
+    return fd_tts_job_pump(job);
+}
+
+static esp_err_t trim_out(int16_t *buf, size_t n, int16_t **out, size_t *count);
+#if FD_TTS_HAS_SANO
+static esp_err_t pico_synth_long(const char *text, int speed_pct, int16_t **out, size_t *count);
+#endif
+
 esp_err_t fd_tts_job_take(fd_tts_job_t *job, int16_t **out, size_t *count)
 {
     if (!job || !out || !count) return ESP_ERR_INVALID_ARG;
     *out = NULL;
     *count = 0;
     if (!(job->flags & JOB_DONE)) return ESP_ERR_INVALID_STATE;
+#if FD_TTS_HAS_SANO
+    if (job->flags & JOB_SANO) {
+        int16_t *sb = NULL;
+        size_t sn = 0;
+        esp_err_t se = fd_tts_sano_take(&sb, &sn);
+        int speed = job->speed ? job->speed : 100;
+        memset(job, 0, sizeof(*job));
+        if (se == ESP_OK && sb && sn) {
+            s_sano_fail = 0;
+            return trim_out(sb, sn, out, count);
+        }
+        if (sb) heap_caps_free(sb);
+        if (se == ESP_ERR_INVALID_ARG) return se;   /* khong co gi de doc (chi dau cau) */
+        if (++s_sano_fail >= SANO_FAIL_MAX) ESP_LOGW(TAG, "sanoTTS loi %d lan lien tiep -> dung Pico", s_sano_fail);
+        ESP_LOGW(TAG, "sanoTTS loi %s -> Pico", esp_err_to_name(se));
+        return pico_synth_long(fd_tts_sano_last_text(), speed, out, count);
+    }
+#endif
     if (job->err != ESP_OK) {
         esp_err_t e = job->err;
         fd_tts_job_abort(job);
@@ -292,6 +390,12 @@ esp_err_t fd_tts_job_take(fd_tts_job_t *job, int16_t **out, size_t *count)
     job->buf = NULL;
     job->flags = 0;
     job->n = job->cap = job->left = 0;
+    return trim_out(buf, n, out, count);
+}
+
+/* Cat im lang dau/cuoi (giu le ~20/60 ms); so huu buf chuyen sang *out (hoac free khi loi). */
+static esp_err_t trim_out(int16_t *buf, size_t n, int16_t **out, size_t *count)
+{
     if (!buf || !n) { if (buf) heap_caps_free(buf); return ESP_FAIL; }
     size_t a = 0, z = n;   /* cat im lang dau/cuoi (giu le ~20/60 ms) */
     while (a < n && abs(buf[a]) < TRIM_TH) a++;
@@ -305,13 +409,60 @@ esp_err_t fd_tts_job_take(fd_tts_job_t *job, int16_t **out, size_t *count)
     return ESP_OK;
 }
 
+#if FD_TTS_HAS_SANO
+/* Du phong khi sanoTTS loi: Pico chi nhan ~60 byte/lan -> cat o khoang trang, noi PCM cac doan. */
+static esp_err_t pico_synth_long(const char *text, int speed_pct, int16_t **out, size_t *count)
+{
+    *out = NULL;
+    *count = 0;
+    int16_t *acc = NULL;
+    size_t n = 0;
+    esp_err_t last = ESP_FAIL;
+    const char *p = text ? text : "";
+    char piece[FD_TTS_CHUNK_PICO + 1];
+    while (*p) {
+        while (*p == ' ') p++;
+        size_t k = strlen(p);
+        if (!k) break;
+        if (k > FD_TTS_CHUNK_PICO) {
+            k = FD_TTS_CHUNK_PICO;
+            while (k > 8 && p[k] != ' ') k--;
+            if (p[k] != ' ') k = FD_TTS_CHUNK_PICO;
+        }
+        memcpy(piece, p, k);
+        piece[k] = 0;
+        p += k;
+        fd_tts_job_t job;
+        fd_tts_job_init(&job);
+        int16_t *pb = NULL;
+        size_t pn = 0;
+        last = job_start(&job, piece, speed_pct, false);   /* ep Pico */
+        if (last != ESP_OK) { fd_tts_job_abort(&job); continue; }
+        while (!fd_tts_job_pump(&job)) {}
+        last = fd_tts_job_take(&job, &pb, &pn);
+        if (last != ESP_OK || !pb) continue;
+        int16_t *nb = heap_caps_realloc(acc, (n + pn) * sizeof(int16_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+        if (!nb) { heap_caps_free(pb); last = ESP_ERR_NO_MEM; break; }
+        acc = nb;
+        memcpy(acc + n, pb, pn * sizeof(int16_t));
+        n += pn;
+        heap_caps_free(pb);
+    }
+    if (!acc || !n) { heap_caps_free(acc); return last != ESP_OK ? last : ESP_FAIL; }
+    *out = acc;
+    *count = n;
+    return ESP_OK;
+}
+
+#endif
+
 esp_err_t fd_tts_synth_ex(const char *text, int speed_pct, int16_t **out, size_t *count)
 {
     fd_tts_job_t job;
     fd_tts_job_init(&job);
     esp_err_t e = fd_tts_job_start(&job, text, speed_pct);
     if (e != ESP_OK) return e;
-    while (!fd_tts_job_pump(&job)) {}
+    while (!fd_tts_job_wait(&job, 10)) {}
     return fd_tts_job_take(&job, out, count);
 }
 
