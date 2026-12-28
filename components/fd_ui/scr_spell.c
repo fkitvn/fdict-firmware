@@ -382,6 +382,15 @@ static void next(void)
 }
 static void next_cb(lv_event_t *e) { (void)e; next(); }
 
+/* Nut loa o buoc hien dap an: doc lai tu tieng Anh (1 lan, giong nut loa Sap xep cau). */
+static void speak_cb(lv_event_t *e)
+{
+    (void)e;
+    const fd_spell_word_t *w = &s_words[s_pos];
+    if (!w->en[0]) return;
+    const fd_pron_cfg_t pc = {FD_PRON_PICO_ONLY, 1, false};
+    ui_pron_say_cfg(w->en, &pc);
+}
 static void show_feed(bool ok)
 {
     s_view = V_FEED;
@@ -395,6 +404,19 @@ static void show_feed(bool ok)
     label(c, s_build_vi ? w->vi : w->en, &fd_font_noto_18, FD_COLOR_TEXT);
     label(c, s_build_vi ? w->en : w->vi, &fd_font_noto_14, FD_COLOR_TEXT_MUTED);
     if (w->ipa[0]) label(c, w->ipa, &fd_font_noto_14, FD_COLOR_TEXT_MUTED);
+    /* nut loa tron 40 px mau nhan (giong buoc choi Sap xep cau): doc lai ca cau / tu tieng Anh */
+    if (w->en[0]) {
+        lv_obj_t *spk = lv_button_create(c);
+        lv_obj_set_size(spk, 40, 40);
+        lv_obj_set_style_radius(spk, LV_RADIUS_CIRCLE, 0);
+        lv_obj_set_style_pad_all(spk, 0, 0);
+        lv_obj_set_style_bg_color(spk, lv_color_hex(FD_COLOR_PRIMARY), 0);
+        lv_obj_set_style_bg_color(spk, lv_color_hex(FD_COLOR_PRIMARY_DARK), LV_STATE_PRESSED);
+        lv_obj_set_style_shadow_width(spk, 0, 0);
+        lv_obj_add_event_cb(spk, speak_cb, LV_EVENT_CLICKED, NULL);
+        lv_obj_t *si = label(spk, LV_SYMBOL_VOLUME_MAX, &fd_font_mont_24, FD_COLOR_ON_PRIMARY);
+        lv_obj_center(si);
+    }
     if (s_reps && w->en[0]) {
         const fd_pron_cfg_t pc = {FD_PRON_PICO_ONLY, 1, false};
         ui_pron_say_cfg(w->en, &pc);

@@ -97,6 +97,7 @@ en:
   OPEN_WIFI: Open Wi-Fi
   OTA_CONNECTING: Connecting...
   OTA_DOWNLOADING: Downloading %d%%
+  OTA_DONT_LEAVE: Do not leave this screen or power off while updating.
   OTA_ERR_BAD_IMAGE: invalid image
   OTA_ERR_BATT_LOW: 'Cannot update when battery is below %d%%'
   OTA_ERR_HTTP: server (%s)

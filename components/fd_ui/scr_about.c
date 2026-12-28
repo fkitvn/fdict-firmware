@@ -55,7 +55,7 @@ static const char *fw_display(void)
     snprintf(buf, sizeof(buf), "%.*sFDict - %s", (int)(p - FD_FW_NAME), FD_FW_NAME, p + sizeof(kOld) - 1);
     return buf;
 }
-static lv_obj_t *s_ota_msg, *s_ota_spin;
+static lv_obj_t *s_ota_msg, *s_ota_spin, *s_ota_warn;   /* s_ota_warn: nhac khong thoat/tat may khi dang tai */
 static lv_timer_t *s_ota_timer;
 
 /* ---------- Kiem tra cap nhat (fd_ota: GET /ota/check, tai esp_https_ota) ---------- */
@@ -94,6 +94,8 @@ static void ota_show(void)
     if (!s_ota_msg) return;
     fd_ota_status_t st;
     fd_ota_get_status(&st);
+    /* Canh bao chi hien khi dang tai phien ban moi (an o moi trang thai khac) */
+    if (s_ota_warn) lv_obj_set_hidden(s_ota_warn, st.state != FD_OTA_ST_DOWNLOADING);
     char b[96], eb[40];
     /* Also covers the queued request: fd_ota_check_now publishes CHECKING synchronously. */
     lv_obj_set_hidden(s_ota_btn, st.state == FD_OTA_ST_CHECKING);
@@ -474,6 +476,14 @@ static void build(lv_obj_t *scr)
     lv_obj_set_style_text_opa(s_ota_msg, LV_OPA_50, LV_STATE_PRESSED);   /* phan hoi khi nhan */
     lv_obj_set_ext_click_area(s_ota_msg, 10);
     lv_obj_set_clickable(s_ota_msg, false);
+    s_ota_warn = lv_label_create(col);
+    lv_obj_set_width(s_ota_warn, lv_pct(100));
+    lv_label_set_long_mode(s_ota_warn, LV_LABEL_LONG_WRAP);
+    lv_obj_set_style_text_font(s_ota_warn, &fd_font_noto_14, 0);
+    lv_obj_set_style_text_align(s_ota_warn, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_style_text_color(s_ota_warn, lv_color_hex(0xD97706), 0);   /* cam canh bao, cung mau WILL_RESTART_WHEN_IDLE */
+    lv_label_set_text(s_ota_warn, _("OTA_DONT_LEAVE"));
+    lv_obj_set_hidden(s_ota_warn, true);
     ota_show();
 
 
@@ -524,7 +534,7 @@ static void destroy(void)
         lv_timer_delete(s_ota_timer);
         s_ota_timer = NULL;
     }
-    s_ota_msg = s_ota_spin = s_ota_btn = s_ota_btn_lbl = NULL;
+    s_ota_msg = s_ota_spin = s_ota_btn = s_ota_btn_lbl = s_ota_warn = NULL;
     dlg_close();
     s_auto_wait = s_popup_pending = false;
     s_recheck_us = 0;

@@ -491,6 +491,19 @@ static void show_feed(bool ok)
     label(c, s_loc ? s_ex.hint : s_ex.sentence, &fd_font_noto_18, FD_COLOR_TEXT);
     const char *sub = s_loc ? s_ex.sentence : s_ex.hint;
     if (sub[0]) label(c, sub, &fd_font_noto_14, FD_COLOR_TEXT_MUTED);
+    /* nut loa tron 40 px mau nhan (giong buoc choi Sap xep cau): doc lai ca cau / tu tieng Anh */
+    if (s_ex.sentence[0]) {
+        lv_obj_t *spk = lv_button_create(c);
+        lv_obj_set_size(spk, 40, 40);
+        lv_obj_set_style_radius(spk, LV_RADIUS_CIRCLE, 0);
+        lv_obj_set_style_pad_all(spk, 0, 0);
+        lv_obj_set_style_bg_color(spk, lv_color_hex(FD_COLOR_PRIMARY), 0);
+        lv_obj_set_style_bg_color(spk, lv_color_hex(FD_COLOR_PRIMARY_DARK), LV_STATE_PRESSED);
+        lv_obj_set_style_shadow_width(spk, 0, 0);
+        lv_obj_add_event_cb(spk, speak_cb, LV_EVENT_CLICKED, NULL);
+        lv_obj_t *si = label(spk, LV_SYMBOL_VOLUME_MAX, &fd_font_mont_24, FD_COLOR_ON_PRIMARY);
+        lv_obj_center(si);
+    }
     if (s_reps && s_ex.sentence[0]) {   /* 2.3.6: tu dong phat nhu Quiz (Tat/1/2 lan) */
         const fd_pron_cfg_t pc = {FD_PRON_PICO_ONLY, s_reps, false};
         ui_pron_say_cfg(s_ex.sentence, &pc);

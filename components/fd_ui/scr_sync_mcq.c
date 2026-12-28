@@ -16,7 +16,7 @@ typedef enum { V_SETUP = 0, V_QUIZ, V_RESULT, V_MSG } view_t;
 
 static mcq_kind_t s_kind;
 static view_t s_view;
-static lv_obj_t *s_body, *s_dlg;
+static lv_obj_t *s_body, *s_dlg, *s_prompt;   /* s_prompt: vung de bai (chua nut loa Dien tu sau khi tra loi) */
 static lv_obj_t *s_ans[4], *s_lbl[4];
 static lv_timer_t *s_next_t;
 static fd_study_session_t *s_sess;
@@ -48,6 +48,23 @@ static void mcq_say(const char *t)
     ui_pron_say_cfg(t, &c);
 }
 
+/* Dien tu: nut loa tron 40 px mau nhan (giong Sap xep cau) hien SAU khi tra loi -> doc lai ca cau day du (da dien tu dung). */
+static const char *cloze_full(const fd_study_q_t *q)
+{
+    if (q->sen[0]) return q->sen;
+    int c = q->answer;
+    return (c >= 0 && c < 4) ? q->choice[c] : "";
+}
+static void cloze_spk_cb(lv_event_t *e)
+{
+    (void)e;
+    if (!s_sess || s_pos >= s_sess->n) return;
+    const char *t = cloze_full(&s_sess->q[s_pos]);
+    if (!t[0]) return;
+    const fd_pron_cfg_t c = {FD_PRON_PICO_ONLY, 1, false};
+    ui_pron_say_cfg(t, &c);
+}
+
 static void show_setup(void);
 static void show_quiz(void);
 static void show_result(void);
@@ -62,6 +79,7 @@ static void body_reset(void)
 {
     stop_timer();
     s_dlg = NULL;
+    s_prompt = NULL;
     for (int i = 0; i < 4; i++) s_ans[i] = s_lbl[i] = NULL;
     if (s_body) lv_obj_clean(s_body);
 }
@@ -207,7 +225,20 @@ static void answer(int i)
         ui_abcd_mark(s_ans[k], s_lbl[k], k == c ? UI_ANS_CORRECT : (k == i ? UI_ANS_WRONG : UI_ANS_OTHER));
     }
     fd_audio_feedback(i == c);
-    if (s_kind == MCQ_CLOZE && c >= 0 && c < 4) mcq_say(q->choice[c]);   /* Dien tu: doc tu dung SAU khi tra loi */
+    if (s_kind == MCQ_CLOZE && c >= 0 && c < 4)   /* Dien tu: SAU khi tra loi doc ca cau day du (da dien tu dung), khong chi tu dung */
+        mcq_say(cloze_full(q));
+    if (s_kind == MCQ_CLOZE && s_prompt) {
+        lv_obj_t *spk = lv_button_create(s_prompt);
+        lv_obj_set_size(spk, 40, 40);
+        lv_obj_set_style_radius(spk, LV_RADIUS_CIRCLE, 0);
+        lv_obj_set_style_pad_all(spk, 0, 0);
+        lv_obj_set_style_bg_color(spk, lv_color_hex(FD_COLOR_PRIMARY), 0);
+        lv_obj_set_style_bg_color(spk, lv_color_hex(FD_COLOR_PRIMARY_DARK), LV_STATE_PRESSED);
+        lv_obj_set_style_shadow_width(spk, 0, 0);
+        lv_obj_add_event_cb(spk, cloze_spk_cb, LV_EVENT_CLICKED, NULL);
+        lv_obj_t *si = label(spk, LV_SYMBOL_VOLUME_MAX, &fd_font_mont_24, FD_COLOR_ON_PRIMARY);
+        lv_obj_center(si);
+    }
     if (s_kind == MCQ_CLOZE && q->sen[0]) fd_sync_event_sen(q->id, q->sen, i == c, "cloze");
     else fd_sync_event(ev_kind(), q->id, i == c);
     s_next_t = lv_timer_create(next_cb, i == c ? 900 : 1500, NULL);
@@ -234,6 +265,7 @@ static void show_quiz(void)
     lv_label_set_text_fmt(sc, _("QUIZ_SCORE"), s_score);
 
     lv_obj_t *pr = lv_obj_create(s_body);
+    s_prompt = pr;
     lv_obj_remove_style_all(pr);
     lv_obj_set_width(pr, lv_pct(100));
     lv_obj_set_flex_grow(pr, 1);
@@ -316,7 +348,7 @@ static void destroy_common(void)
 {
     stop_timer();
     fd_sync_session_end();
-    s_body = s_dlg = NULL;
+    s_body = s_dlg = s_prompt = NULL;
     free(s_sess); s_sess = NULL;
 }
 

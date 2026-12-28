@@ -97,6 +97,7 @@ vi:
   OPEN_WIFI: Mở Wi-Fi
   OTA_CONNECTING: Đang kết nối...
   OTA_DOWNLOADING: Đang tải %d%%
+  OTA_DONT_LEAVE: Không thoát màn hình hoặc tắt máy khi đang nâng cấp.
   OTA_ERR_BAD_IMAGE: ảnh không hợp lệ
   OTA_ERR_BATT_LOW: 'Mức pin dưới %d%% thì không thể nâng cấp'
   OTA_ERR_HTTP: máy chủ (%s)
