@@ -5,6 +5,12 @@ Build ID (màn _Thông tin_) = 10 ký tự hex đầu (chữ thường) SHA256 c
 
 <!-- Quy ước ghi chú phát hành: một hai câu ngắn, tiếng Việt có dấu, không dùng ký tự đặc biệt như ngoặc kép, gạch chéo, hai chấm, chấm phẩy, gạch nối. -->
 
+## [5.8.5] - 2026-12-28
+
+- Màn Thông tin phiên bản hiện dòng nhắc không thoát màn hình hoặc tắt máy trong khi đang tải phiên bản mới.
+- Sắp xếp câu và Chính tả có thêm nút loa ở bước hiện đáp án để nghe lại.
+- Điền từ luôn hiện nút loa ở giữa hàng trên cùng và sau khi trả lời sẽ đọc cả câu đầy đủ thay vì chỉ từ đúng.
+
 ## [5.8.4] - 2026-12-28
 
 - Nâng cấp giọng đọc tiếng Anh ngoại tuyến sang sanoTTS kết hợp espeak để phát âm tự nhiên và mượt hơn cho cả từ đơn và câu dài, tự động dự phòng về Pico khi cần.
