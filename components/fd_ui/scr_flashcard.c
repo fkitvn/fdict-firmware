@@ -128,19 +128,24 @@ static void word_label_set(lv_obj_t *label, const char *text)
 static void card_refresh(void)
 {
     const fd_fc_card_t *c = &s_items[s_order[s_pos]];
-    /* Mat truoc = Tu: truoc [tu], sau [ipa, nghia]. Mat truoc = Nghia: truoc [nghia], sau [tu, ipa]. */
+    /* Mat truoc = Tu: truoc [tu, ipa], sau [nghia, ipa, pos]. Mat truoc = Nghia: truoc [nghia, ipa], sau [tu, ipa, pos].
+     * Chua lat: duoi la phien am (thay tu loai). Lat roi: dap an, phien am, tu loai. IPA/tu loai trong -> an nhan. */
     lv_obj_set_hidden(s_front, s_flipped);
     lv_obj_set_hidden(s_back, !s_flipped);
     if (s_mfront) lv_label_set_text(lv_obj_get_child(s_front, 0), c->meaning);
-    else lv_label_set_text(lv_obj_get_child(s_back, 0), c->ipa);
-    lv_label_set_text(lv_obj_get_child(s_back, 1), s_mfront ? c->ipa : c->meaning);
+    else lv_label_set_text(lv_obj_get_child(s_back, 0), c->meaning);
+    const char *ipa = c->ipa;
+    ipa += strspn(ipa, " \t\r\n");
+    lv_obj_t *front_ipa = lv_obj_get_child(s_front, 1);
+    lv_obj_t *back_ipa = lv_obj_get_child(s_back, 1);
+    lv_label_set_text(front_ipa, ipa);
+    lv_label_set_text(back_ipa, ipa);
+    lv_obj_set_hidden(front_ipa, !ipa[0]);
+    lv_obj_set_hidden(back_ipa, !ipa[0]);
     const char *pos = c->pos;
     pos += strspn(pos, " \t\r\n");
-    lv_obj_t *front_pos = lv_obj_get_child(s_front, 1);
     lv_obj_t *back_pos = lv_obj_get_child(s_back, 2);
-    lv_label_set_text(front_pos, pos);
     lv_label_set_text(back_pos, pos);
-    lv_obj_set_hidden(front_pos, !pos[0]);
     lv_obj_set_hidden(back_pos, !pos[0]);
     word_label_set(lv_obj_get_child(s_mfront ? s_back : s_front, 0), c->word);
     lv_label_set_text_fmt(s_count, "%d/%d", s_pos + 1, s_n);
@@ -216,12 +221,13 @@ static lv_obj_t *face_label(lv_obj_t *f, const lv_font_t *font, uint32_t color)
     return l;
 }
 
-/* Muted POS footer replaces the tap-count hint; hidden when data is absent. */
-static void pos_footer(lv_obj_t *face_obj)
+/* Footer duoi mat the: mat truoc = phien am (Noto 18 mau nhan, du glyph IPA), mat sau = tu loai (mo, Noto 14).
+ * An khi du lieu trong. */
+static void foot_label(lv_obj_t *face_obj, const lv_font_t *font, uint32_t color)
 {
-    lv_obj_t *label = face_label(face_obj, &fd_font_noto_14, 0x9CA3AF);
+    lv_obj_t *label = face_label(face_obj, font, color);
     lv_label_set_long_mode(label, LV_LABEL_LONG_DOT);
-    lv_obj_set_height(label, lv_font_get_line_height(&fd_font_noto_14));
+    lv_obj_set_height(label, lv_font_get_line_height(font));
     lv_label_set_text(label, "");
     lv_obj_set_hidden(label, true);
 }
@@ -310,17 +316,13 @@ static void show_card(void)
     /* tu tieng Anh: Montserrat 32 (ASCII); nghia tieng Viet: Noto 18; IPA: Noto 18 mau nhan */
     s_front = face(card);
     face_label(s_front, s_mfront ? &fd_font_noto_18 : &fd_font_mont_32, 0x111827);
-    pos_footer(s_front);
+    foot_label(s_front, &fd_font_noto_18, FD_COLOR_PRIMARY_TEXT);   /* phien am */
 
     s_back = face(card);
-    if (s_mfront) {
-        face_label(s_back, &fd_font_mont_32, 0x111827);
-        face_label(s_back, &fd_font_noto_18, FD_COLOR_PRIMARY_TEXT);
-    } else {
-        face_label(s_back, &fd_font_noto_18, FD_COLOR_PRIMARY_TEXT);
-        face_label(s_back, &fd_font_noto_18, 0x111827);
-    }
-    pos_footer(s_back);
+    if (s_mfront) face_label(s_back, &fd_font_mont_32, 0x111827);   /* tu */
+    else face_label(s_back, &fd_font_noto_18, 0x111827);            /* nghia */
+    face_label(s_back, &fd_font_noto_18, FD_COLOR_PRIMARY_TEXT);    /* ipa */
+    foot_label(s_back, &fd_font_noto_14, 0x9CA3AF);                 /* tu loai */
     lv_obj_move_foreground(spk);   /* tren cac mat the */
 
     lv_obj_t *row = lv_obj_create(s_body);

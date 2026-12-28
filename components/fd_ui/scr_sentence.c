@@ -398,6 +398,15 @@ static void undo(void)
 static void tile_cb(lv_event_t *e) { pick((int)(intptr_t)lv_event_get_user_data(e)); }
 static void undo_cb(lv_event_t *e) { (void)e; undo(); }
 
+/* Nut loa: doc ca cau tieng Anh/Phap cua cau hien tai (1 lan, giong nut loa Lat tu / Hoc tap). */
+static void speak_cb(lv_event_t *e)
+{
+    (void)e;
+    if (!s_ex.sentence[0]) return;
+    const fd_pron_cfg_t pc = {FD_PRON_PICO_ONLY, 1, false};
+    ui_pron_say_cfg(s_ex.sentence, &pc);
+}
+
 static void show_play(void)
 {
     if (!fd_sen_ex(s_pos, &s_ex)) { fd_sen_status_t st; fd_sen_get(&st); st.err = FD_STUDY_ERR_FORMAT; show_msg(&st); return; }
@@ -413,7 +422,24 @@ static void show_play(void)
     else snprintf(tmp, sizeof(tmp), _("SEN_PROGRESS"), s_pos + 1, s_total);
     label(s_body, tmp, &fd_font_noto_14, FD_COLOR_PRIMARY_TEXT);
     const char *pr = s_loc ? s_ex.sentence : s_ex.hint;   /* cau nguon theo huong */
-    if (pr[0]) label(s_body, pr, &fd_font_noto_14, FD_COLOR_TEXT_MUTED);
+    /* hang goi y + nut loa tron (40 px, mau nhan) ben phai; goi y dai thi xuong dong, khong de len loa */
+    lv_obj_t *prow = row(s_body, false);
+    lv_obj_set_style_pad_column(prow, 8, 0);
+    if (pr[0]) {
+        lv_obj_t *pl = label(prow, pr, &fd_font_noto_14, FD_COLOR_TEXT_MUTED);
+        lv_obj_set_width(pl, LV_SIZE_CONTENT);
+        lv_obj_set_style_max_width(pl, lv_display_get_horizontal_resolution(NULL) - 12 - 40 - 8 - 12, 0);
+    }
+    lv_obj_t *spk = lv_button_create(prow);
+    lv_obj_set_size(spk, 40, 40);
+    lv_obj_set_style_radius(spk, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_pad_all(spk, 0, 0);
+    lv_obj_set_style_bg_color(spk, lv_color_hex(FD_COLOR_PRIMARY), 0);
+    lv_obj_set_style_bg_color(spk, lv_color_hex(FD_COLOR_PRIMARY_DARK), LV_STATE_PRESSED);
+    lv_obj_set_style_shadow_width(spk, 0, 0);
+    lv_obj_add_event_cb(spk, speak_cb, LV_EVENT_CLICKED, NULL);
+    lv_obj_t *si = label(spk, LV_SYMBOL_VOLUME_MAX, &fd_font_mont_24, FD_COLOR_ON_PRIMARY);
+    lv_obj_center(si);
     s_ans = row(s_body, true);
     lv_obj_set_style_min_height(s_ans, 36, 0);
     lv_obj_set_style_border_width(s_ans, 1, 0);

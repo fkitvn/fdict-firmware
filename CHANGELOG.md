@@ -5,6 +5,12 @@ Build ID (màn _Thông tin_) = 10 ký tự hex đầu (chữ thường) SHA256 c
 
 <!-- Quy ước ghi chú phát hành: một hai câu ngắn, tiếng Việt có dấu, không dùng ký tự đặc biệt như ngoặc kép, gạch chéo, hai chấm, chấm phẩy, gạch nối. -->
 
+## [5.8.3] - 2026-12-28
+
+- Sắp xếp lại hàng 2 màn hình chính theo thứ tự Sắp xếp câu, Nghe, Điền từ.
+- Lật từ hiển thị phiên âm ở mặt trước thay vì từ loại, sau khi chạm hiển thị đầy đủ đáp án, phiên âm và từ loại.
+- Sắp xếp câu bổ sung nút loa để đọc toàn bộ câu.
+
 ## [5.8.2] - 2026-12-27
 
 - Thêm chế độ Bộ từ Lặp lại ngắt quãng ưu tiên từ chưa học và từ lâu chưa học trên toàn bộ bộ sưu tập, lưu thứ tự lần học bền vững trên máy.
