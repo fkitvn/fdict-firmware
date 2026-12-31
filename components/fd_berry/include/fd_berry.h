@@ -63,6 +63,11 @@
  *     fd.video_count() so clip | fd.video_text(i) cau thoai | fd.video_title(i) ten video | fd.video_err() ma loi / nil
  *     5.7.10: fd.video_progress() % da tai clip (0..100), -1 = khong biet Content-Length
  *     Chi dat co / hang doi (task fd_video lo mang + giai ma). Firmware cu khong co cac ham nay.
+ *   5.8.7 Video yeu thich (goi fav-video): phat tron video YouTube yeu thich cua tai khoan theo doan ~6 s (cung lop video,
+ *     fd.video_pause / resume / stop / state / err / progress dung chung; resume khi het = phat lai tu dau):
+ *     fd.video_fav_list() tai danh sach (state 1 -> 2 / 7) | fd.video_fav_count() | fd.video_fav_title(i) | fd.video_fav_channel(i)
+ *     fd.video_fav_play(i[, doan]) | fd.video_fav_seek(+-n doan) | fd.video_fav_pos() / fd.video_fav_dur() ms (dur 0 = chua biet)
+ *     fd.video_fav_seg() doan dang phat | fd.video_fav_segs() tong so doan | fd.video_fav_buffering() dang cho tai doan ke
  * Gioi han: bo nho 512 KB (PSRAM), moi lan goi ham script toi da FD_BERRY_FRAME_MS (init FD_BERRY_INIT_MS), qua han
  * -> loi timeout, tro choi dung lai va bao loi. Khong file, mang, os, sys. */
 #include <stdbool.h>
@@ -137,6 +142,18 @@ typedef struct {
     bool (*title)(int idx, char *out, size_t cap);
     bool (*err)(char *out, size_t cap);
     int (*progress)(void);   /* 5.7.10 fd.video_progress(), co the NULL */
+    /* 5.8.7 Video yeu thich (fd_vfav_*), co the NULL */
+    void (*fav_list)(void);
+    int (*fav_count)(void);
+    bool (*fav_title)(int idx, char *out, size_t cap);
+    bool (*fav_channel)(int idx, char *out, size_t cap);
+    void (*fav_play)(int idx, int seg);
+    void (*fav_seek)(int delta);
+    uint32_t (*fav_pos_ms)(void);
+    uint32_t (*fav_dur_ms)(void);
+    int (*fav_seg)(void);
+    int (*fav_segs)(void);
+    bool (*fav_buffering)(void);
 } fd_berry_video_t;
 
 typedef struct {

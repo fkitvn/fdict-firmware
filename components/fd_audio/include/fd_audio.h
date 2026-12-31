@@ -99,6 +99,17 @@ bool fd_audio_clip_done(void);     /* phat het clip (khong lap) */
 uint32_t fd_audio_clip_loops(void);
 /* Mau dang ra loa trong clip (0..count, da tru do tre DMA): dong ho cho hinh dong bo theo tieng. */
 uint32_t fd_audio_clip_pos_samples(void);
+/* 5.8.7 Video yeu thich: phien clip NOI TIEP (khong lap, AGC lien tuc). Moi doan PCM thuoc nguoi goi.
+ * fd_audio_clip_queue xep 1 doan ke tiep (false neu da co doan cho / khong co phien noi tiep); clip_run noi ngay khi het doan
+ * dang phat, khong khoang lang. Het doan ma chua co doan ke: ghi im lang giu phien (fd_audio_clip_hold(false) -> ket thuc
+ * binh thuong, fd_audio_clip_done). Doan cu khong con duoc doc sau khi fd_audio_clip_segs() tang; moi doan tha sau
+ * fd_audio_clip_stop(). fd_audio_clip_played: tong mau da ra loa tu dau phien (cong don qua cac doan, tru do tre DMA). */
+esp_err_t fd_audio_clip_stream_start(const int16_t *pcm, size_t count);
+bool fd_audio_clip_queue(const int16_t *pcm, size_t count);
+bool fd_audio_clip_queued(void);
+void fd_audio_clip_hold(bool on);
+uint32_t fd_audio_clip_segs(void);
+uint32_t fd_audio_clip_played(void);
 
 
 #ifdef __cplusplus

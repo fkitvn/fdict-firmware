@@ -92,6 +92,13 @@ static volatile bool s_clip_loop, s_clip_pause, s_clip_stop, s_clip_req, s_clip_
 static bool s_clip_amp;
 static volatile uint32_t s_clip_fed, s_clip_loops;
 static volatile unsigned s_clip_id;
+/* 5.8.7 phien clip noi tiep (Video yeu thich): doan ke tiep do nguoi goi xep hang, clip_run noi ngay khi het doan dang phat.
+ * hold: het doan ma chua co doan ke -> ghi im lang (giu phien, khong tang vi tri) cho toi khi co doan / dung. */
+static const int16_t *volatile s_clip_next_pcm;
+static volatile size_t s_clip_next_n;
+static volatile bool s_clip_hold, s_clip_agc;
+static volatile uint32_t s_clip_segs;
+static portMUX_TYPE s_clip_mux = portMUX_INITIALIZER_UNLOCKED;
 
 /* Trang thai chuan hoa (chi task am thanh dung; lvl_init goi truoc khi tong hop/phat). */
 static float s_lvl_tgt, s_lvl_ceil, s_lvl_knee, s_lvl_gate;
@@ -922,10 +929,11 @@ static void clip_run(void)
     s_clip_done = false;
     s_playing = true;
     s_quiet = true;
-    lvl_buffer(pcm, n, LVL_GAIN_MAX);   /* chuan hoa ca clip ve muc chung (<= 7 s nam gon trong PSRAM) */
+    if (s_clip_agc) lvl_agc(LVL_GAIN_MAX);   /* 5.8.7 noi tiep: AGC lien tuc qua cac doan (khong nhay muc giua doan) */
+    else lvl_buffer(pcm, n, LVL_GAIN_MAX);   /* chuan hoa ca clip ve muc chung (<= 7 s nam gon trong PSRAM) */
     static const int16_t z[CHUNK] = {0};
     size_t pos = 0;
-    int64_t paused_at = 0;
+    int64_t paused_at = 0, held_at = 0;
     ESP_LOGI(TAG, "clip: mo %u mau%s", (unsigned)n, s_clip_loop ? " (lap)" : "");
     while (!s_clip_stop && s_hw_ok) {
         int v = fd_audio_get_volume();
@@ -942,6 +950,32 @@ static void clip_run(void)
             continue;
         }
         paused_at = 0;
+        if (pos >= n && !s_clip_loop) {   /* 5.8.7: noi doan ke tiep (neu co) ngay trong cung phien, khong khoang lang */
+            const int16_t *nx;
+            size_t nn;
+            taskENTER_CRITICAL(&s_clip_mux);
+            nx = s_clip_next_pcm;
+            nn = s_clip_next_n;
+            s_clip_next_pcm = NULL;
+            s_clip_next_n = 0;
+            taskEXIT_CRITICAL(&s_clip_mux);
+            if (nx && nn) {
+                pcm = nx;
+                n = nn;
+                pos = 0;
+                held_at = 0;
+                s_clip_segs++;
+            } else if (s_clip_hold) {   /* chua tai xong doan ke: giu phien, im lang (PA tat sau CLIP_PAUSE_OFF_MS) */
+                int64_t now = esp_timer_get_time() / 1000;
+                if (!held_at) held_at = now;
+                if (s_clip_amp && now - held_at > CLIP_PAUSE_OFF_MS) clip_amp(false);
+                if (s_clip_amp) write_mono(z, CHUNK);
+                else vTaskDelay(pdMS_TO_TICKS(20));
+                continue;
+            } else {
+                break;
+            }
+        }
         if (v > 0 && !s_clip_amp) clip_amp(true);
         if (v == 0 && s_clip_amp) clip_amp(false);
         if (pos >= n) {
@@ -1258,13 +1292,16 @@ size_t fd_audio_duplex_write(const int16_t *pcm, size_t n, uint32_t timeout_ms)
 }
 
 /* ---------- 5.7.8 Clip PSRAM: API ---------- */
-esp_err_t fd_audio_clip_start(const int16_t *pcm, size_t count, bool loop)
+static esp_err_t clip_begin(const int16_t *pcm, size_t count, bool loop, bool stream)
 {
     ESP_RETURN_ON_FALSE(pcm && count, ESP_ERR_INVALID_ARG, TAG, "clip");
     ESP_RETURN_ON_ERROR(start_task(), TAG, "start");
     if (s_st_req || s_st_run) return ESP_ERR_INVALID_STATE;   /* phien Tro ly AI dang mo */
     fd_audio_clip_stop();
     fd_audio_say_stop();
+    s_clip_hold = stream;
+    s_clip_agc = stream;
+    s_clip_segs = 0;
     s_clip_pcm = pcm;
     s_clip_n = count;
     s_clip_loop = loop;
@@ -1282,6 +1319,34 @@ esp_err_t fd_audio_clip_start(const int16_t *pcm, size_t count, bool loop)
     return ESP_OK;
 }
 
+esp_err_t fd_audio_clip_start(const int16_t *pcm, size_t count, bool loop) { return clip_begin(pcm, count, loop, false); }
+
+esp_err_t fd_audio_clip_stream_start(const int16_t *pcm, size_t count) { return clip_begin(pcm, count, false, true); }
+
+bool fd_audio_clip_queue(const int16_t *pcm, size_t count)
+{
+    if (!pcm || !count || !(s_clip_req || s_clip_run) || !s_clip_hold) return false;
+    bool ok = false;
+    taskENTER_CRITICAL(&s_clip_mux);
+    if (!s_clip_next_pcm) {
+        s_clip_next_n = count;
+        s_clip_next_pcm = pcm;
+        ok = true;
+    }
+    taskEXIT_CRITICAL(&s_clip_mux);
+    return ok;
+}
+
+bool fd_audio_clip_queued(void) { return s_clip_next_pcm != NULL; }
+void fd_audio_clip_hold(bool on) { s_clip_hold = on; }
+uint32_t fd_audio_clip_segs(void) { return s_clip_segs; }
+
+uint32_t fd_audio_clip_played(void)
+{
+    uint32_t fed = s_clip_fed;
+    return fed > CLIP_DMA_LAT ? fed - CLIP_DMA_LAT : 0;
+}
+
 void fd_audio_clip_stop(void)
 {
     s_clip_stop = true;
@@ -1291,6 +1356,11 @@ void fd_audio_clip_stop(void)
     s_clip_req = false;
     s_clip_pcm = NULL;
     s_clip_n = 0;
+    taskENTER_CRITICAL(&s_clip_mux);
+    s_clip_next_pcm = NULL;   /* 5.8.7: nguoi goi giai phong duoc moi doan sau khi ham nay tra ve */
+    s_clip_next_n = 0;
+    taskEXIT_CRITICAL(&s_clip_mux);
+    s_clip_hold = false;
 }
 
 void fd_audio_clip_pause(bool on) { s_clip_pause = on; }

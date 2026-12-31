@@ -1385,9 +1385,11 @@ int fd_ota_api_get_mem(const char *path, int max_bytes, int timeout_ms, uint8_t 
     return fd_ota_api_get_mem_prog(path, max_bytes, timeout_ms, out, out_len, cancel, ctx, retry_after, NULL, NULL);
 }
 
-int fd_ota_api_get_mem_prog(const char *path, int max_bytes, int timeout_ms, uint8_t **out, int *out_len,
-                            bool (*cancel)(void *ctx), void *ctx, int *retry_after,
-                            void (*prog)(int got, int total, void *pctx), void *pctx)
+/* 5.8.7: drop_401 = false -> 401 chi tra ve cho nguoi goi, KHONG xoa token (Video yeu thich: route moi co the chua co
+ * tren may chu dang tro toi hoac bi middleware phien chan -> 401 khong co nghia token hong). */
+static int api_get_mem(const char *path, int max_bytes, int timeout_ms, uint8_t **out, int *out_len,
+                       bool (*cancel)(void *ctx), void *ctx, int *retry_after,
+                       void (*prog)(int got, int total, void *pctx), void *pctx, bool drop_401)
 {
     if (out) *out = NULL;
     if (out_len) *out_len = 0;
@@ -1445,10 +1447,25 @@ int fd_ota_api_get_mem_prog(const char *path, int max_bytes, int timeout_ms, uin
     esp_http_client_cleanup(cl);
     if (retry_after) *retry_after = g.retry_after;
     ESP_LOGD(TAG, "api GET (mem) -> %d (%d B)", code, tot);
-    if (code == 401 && s_mx) auth_401(code);
+    if (code == 401 && s_mx && drop_401) auth_401(code);
+    else if (code == 401) ESP_LOGW(TAG, "api GET (mem) -> 401, giu token");
     *out = buf;
     if (out_len) *out_len = tot;
     return code;
+}
+
+int fd_ota_api_get_mem_prog(const char *path, int max_bytes, int timeout_ms, uint8_t **out, int *out_len,
+                            bool (*cancel)(void *ctx), void *ctx, int *retry_after,
+                            void (*prog)(int got, int total, void *pctx), void *pctx)
+{
+    return api_get_mem(path, max_bytes, timeout_ms, out, out_len, cancel, ctx, retry_after, prog, pctx, true);
+}
+
+int fd_ota_api_get_mem_keep(const char *path, int max_bytes, int timeout_ms, uint8_t **out, int *out_len,
+                            bool (*cancel)(void *ctx), void *ctx, int *retry_after,
+                            void (*prog)(int got, int total, void *pctx), void *pctx)
+{
+    return api_get_mem(path, max_bytes, timeout_ms, out, out_len, cancel, ctx, retry_after, prog, pctx, false);
 }
 
 void fd_ota_get_device_id(char *out, size_t len)

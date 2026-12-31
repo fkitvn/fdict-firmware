@@ -1279,6 +1279,91 @@ static int f_video_err(bvm *vm)
     be_return(vm);
 }
 
+/* ---------- 5.8.7 Video yeu thich (fd_vfav_* qua host) ---------- */
+static int f_video_fav_list(bvm *vm)
+{
+    const fd_berry_video_t *v = video_host();
+    if (v && v->fav_list) v->fav_list();
+    be_return_nil(vm);
+}
+
+static int f_video_fav_count(bvm *vm)
+{
+    const fd_berry_video_t *v = video_host();
+    be_pushint(vm, v && v->fav_count ? v->fav_count() : 0);
+    be_return(vm);
+}
+
+/* fd.video_fav_title(i) / fd.video_fav_channel(i) -> chuoi hoac nil */
+static int f_video_fav_title(bvm *vm)
+{
+    const fd_berry_video_t *v = video_host();
+    char t[96];
+    if (!v || !v->fav_title || !v->fav_title(argi(vm, 1, 0), t, sizeof(t))) be_return_nil(vm);
+    be_pushstring(vm, t);
+    be_return(vm);
+}
+
+static int f_video_fav_channel(bvm *vm)
+{
+    const fd_berry_video_t *v = video_host();
+    char t[48];
+    if (!v || !v->fav_channel || !v->fav_channel(argi(vm, 1, 0), t, sizeof(t))) be_return_nil(vm);
+    be_pushstring(vm, t);
+    be_return(vm);
+}
+
+/* fd.video_fav_play(i[, doan]) */
+static int f_video_fav_play(bvm *vm)
+{
+    const fd_berry_video_t *v = video_host();
+    if (v && v->fav_play) v->fav_play(argi(vm, 1, 0), argi(vm, 2, 0));
+    be_return_nil(vm);
+}
+
+/* fd.video_fav_seek(+-n doan) */
+static int f_video_fav_seek(bvm *vm)
+{
+    const fd_berry_video_t *v = video_host();
+    if (v && v->fav_seek) v->fav_seek(argi(vm, 1, 0));
+    be_return_nil(vm);
+}
+
+static int f_video_fav_pos(bvm *vm)
+{
+    const fd_berry_video_t *v = video_host();
+    be_pushint(vm, v && v->fav_pos_ms ? (int)v->fav_pos_ms() : 0);
+    be_return(vm);
+}
+
+static int f_video_fav_dur(bvm *vm)
+{
+    const fd_berry_video_t *v = video_host();
+    be_pushint(vm, v && v->fav_dur_ms ? (int)v->fav_dur_ms() : 0);
+    be_return(vm);
+}
+
+static int f_video_fav_seg(bvm *vm)
+{
+    const fd_berry_video_t *v = video_host();
+    be_pushint(vm, v && v->fav_seg ? v->fav_seg() : -1);
+    be_return(vm);
+}
+
+static int f_video_fav_segs(bvm *vm)
+{
+    const fd_berry_video_t *v = video_host();
+    be_pushint(vm, v && v->fav_segs ? v->fav_segs() : 0);
+    be_return(vm);
+}
+
+static int f_video_fav_buffering(bvm *vm)
+{
+    const fd_berry_video_t *v = video_host();
+    be_pushbool(vm, v && v->fav_buffering && v->fav_buffering());
+    be_return(vm);
+}
+
 /* fd.bg(mau) — nen vung choi, task LVGL ap dung luc sync */
 static int f_bg(bvm *vm)
 {
@@ -1311,6 +1396,10 @@ static void reg_module(bvm *vm)
         {"video_resume", f_video_resume}, {"video_loop", f_video_loop}, {"video_stop", f_video_stop},
         {"video_state", f_video_state}, {"video_count", f_video_count}, {"video_text", f_video_text},
         {"video_title", f_video_title}, {"video_progress", f_video_progress}, {"video_err", f_video_err},
+        {"video_fav_list", f_video_fav_list}, {"video_fav_count", f_video_fav_count}, {"video_fav_title", f_video_fav_title},
+        {"video_fav_channel", f_video_fav_channel}, {"video_fav_play", f_video_fav_play}, {"video_fav_seek", f_video_fav_seek},
+        {"video_fav_pos", f_video_fav_pos}, {"video_fav_dur", f_video_fav_dur}, {"video_fav_seg", f_video_fav_seg},
+        {"video_fav_segs", f_video_fav_segs}, {"video_fav_buffering", f_video_fav_buffering},
         {"wid", f_wid}, {"result", f_result}, {"deck_mode", f_deck_mode}, {"deck_nsel", f_deck_nsel},
         {"deck_open", f_deck_open}, {"setup_get", f_setup_get}, {"setup_set", f_setup_set},
     };

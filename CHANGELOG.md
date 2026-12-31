@@ -5,6 +5,10 @@ Build ID (màn _Thông tin_) = 10 ký tự hex đầu (chữ thường) SHA256 c
 
 <!-- Quy ước ghi chú phát hành: một hai câu ngắn, tiếng Việt có dấu, không dùng ký tự đặc biệt như ngoặc kép, gạch chéo, hai chấm, chấm phẩy, gạch nối. -->
 
+## [5.8.7] - 2026-12-31
+
+- Thêm tính năng Video yêu thích phát trọn video YouTube yêu thích theo từng đoạn ngắn, tải trước đoạn kế để âm thanh liền mạch, có tạm dừng và tua theo đoạn.
+
 ## [5.8.6] - 2026-12-28
 
 - Điền từ có nút loa to 40 px giống các module khác và chuyển xuống dưới câu hỏi, luôn hiện cả trước và sau khi trả lời.

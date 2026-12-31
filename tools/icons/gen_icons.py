@@ -46,6 +46,8 @@ TILES = [
     ("img_game_robot", "Speech balloon + Sparkles", "", "FDict AI", "chat_sparkle"),
     # 5.7.8 icon Video ngu canh (Word Hunt)
     ("img_game_video", "Clapper board", "clapper_board_3d.png", "Video ngữ cảnh", None),
+    # 5.8.7 icon Video yeu thich
+    ("img_game_heart", "Red heart", "red_heart_3d.png", "Video yêu thích", None),
 ]
 TILE_PX = 48
 

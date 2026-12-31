@@ -65,6 +65,7 @@ LV_IMAGE_DECLARE(img_game_paw);
 LV_IMAGE_DECLARE(img_game_zap);
 LV_IMAGE_DECLARE(img_game_robot);
 LV_IMAGE_DECLARE(img_game_video);
+LV_IMAGE_DECLARE(img_game_heart);
 LV_IMAGE_DECLARE(img_game_clock);
 LV_IMAGE_DECLARE(img_tile_spell);      /* 4.5.3 Fluent "Input latin letters" - Chinh ta */
 
@@ -133,6 +134,7 @@ static const lv_image_dsc_t *feat_icon(const char *icon)
     if (icon && !strcmp(icon, "clock")) return &img_game_clock;
     if (icon && !strcmp(icon, "robot")) return &img_game_robot;
     if (icon && !strcmp(icon, "video")) return &img_game_video;   /* 5.7.8 Video ngu canh (Word Hunt) */
+    if (icon && !strcmp(icon, "heart")) return &img_game_heart;   /* 5.8.7 Video yeu thich */
     return &img_tile_repeat;
 }
 

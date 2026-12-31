@@ -119,6 +119,11 @@ int fd_ota_api_get_mem(const char *path, int max_bytes, int timeout_ms, uint8_t 
 int fd_ota_api_get_mem_prog(const char *path, int max_bytes, int timeout_ms, uint8_t **out, int *out_len,
                             bool (*cancel)(void *ctx), void *ctx, int *retry_after,
                             void (*prog)(int got, int total, void *pctx), void *pctx);
+/* 5.8.7: nhu fd_ota_api_get_mem_prog nhung 401 KHONG xoa token / dang xuat (chi tra 401). Dung cho tinh nang moi
+ * (Video yeu thich): chi duong kiem tra phien da co (OTA check, fd_ota_api_post, ...) moi duoc dang xuat may. */
+int fd_ota_api_get_mem_keep(const char *path, int max_bytes, int timeout_ms, uint8_t **out, int *out_len,
+                            bool (*cancel)(void *ctx), void *ctx, int *retry_after,
+                            void (*prog)(int got, int total, void *pctx), void *pctx);
 /* device_id = MAC goc eFuse, 12 hex thuong */
 void fd_ota_get_device_id(char *out, size_t len);
 

@@ -150,6 +150,7 @@ LV_IMAGE_DECLARE(img_game_joystick);
 LV_IMAGE_DECLARE(img_game_zap);
 LV_IMAGE_DECLARE(img_game_clock);
 LV_IMAGE_DECLARE(img_game_video);
+LV_IMAGE_DECLARE(img_game_heart);
 LV_IMAGE_DECLARE(img_trophy);   /* 4.9.8 the ky luc */
 
 static void show_menu(void);
@@ -315,6 +316,7 @@ static const lv_image_dsc_t *game_icon(const char *icon)
     if (icon && !strcmp(icon, "zap")) return &img_game_zap;
     if (icon && !strcmp(icon, "clock")) return &img_game_clock;
     if (icon && !strcmp(icon, "video")) return &img_game_video;
+    if (icon && !strcmp(icon, "heart")) return &img_game_heart;
     return &img_game_joystick;
 }
 
@@ -1182,9 +1184,18 @@ static void video_tick(bool ui_paused)
             lv_image_set_pivot(s_vimg, 0, 0);
             lv_image_set_scale(s_vimg, (uint32_t)(W * 256 / FD_VIDEO_W));
         }
-        lv_obj_set_pos(s_vimg, lv_obj_get_x(s_bplay), lv_obj_get_y(s_bplay));
         s_vseq = seq - 1;
     }
+    /* 5.8.7 Video yeu thich: khung 320x180 can giua theo chieu doc vung kich ban (vien den tren / duoi do Berry ve);
+     * clip Word Hunt giu sat tren nhu cu. Dat moi nhip: may co the chuyen giua hai che do ma khong tao lai lop anh. */
+    int32_t vy = lv_obj_get_y(s_bplay);
+    if (fd_vfav_index() >= 0) {
+        int32_t W = lv_display_get_horizontal_resolution(NULL);
+        int32_t vh = W < FD_VIDEO_W ? FD_VIDEO_H * W / FD_VIDEO_W : FD_VIDEO_H;
+        int32_t ah = lv_obj_get_height(s_bplay);
+        if (ah > vh) vy += (ah - vh) / 2;
+    }
+    if (lv_obj_get_x(s_vimg) != lv_obj_get_x(s_bplay) || lv_obj_get_y(s_vimg) != vy) lv_obj_set_pos(s_vimg, lv_obj_get_x(s_bplay), vy);
     if (seq != s_vseq || px != s_vdsc.data) {
         memset(&s_vdsc, 0, sizeof(s_vdsc));
         s_vdsc.header.magic = LV_IMAGE_HEADER_MAGIC;
@@ -1392,6 +1403,9 @@ static const fd_berry_video_t s_berry_video = {
     .loop = fd_video_set_loop, .stop = berry_video_stop, .state = fd_video_state, .count = fd_video_clip_count,
     .text = fd_video_clip_text, .title = fd_video_clip_title, .err = fd_video_err,
     .progress = fd_video_progress,
+    .fav_list = fd_vfav_list, .fav_count = fd_vfav_count, .fav_title = fd_vfav_title, .fav_channel = fd_vfav_channel,
+    .fav_play = fd_vfav_play, .fav_seek = fd_vfav_seek, .fav_pos_ms = fd_vfav_pos_ms, .fav_dur_ms = fd_vfav_dur_ms,
+    .fav_seg = fd_vfav_segment, .fav_segs = fd_vfav_segments, .fav_buffering = fd_vfav_buffering,
 };
 /* 5.7.8 Word Hunt: Bo tu dang chon + nho Chu de khi mo man Bo tu tu man thiet lap */
 static int s_berry_setup;

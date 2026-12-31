@@ -54,6 +54,25 @@ const uint8_t *fd_video_frame_take(uint32_t *seq);
 /* Chi task LVGL, sau khi da xoa / an lop hien thi: fd_video_stop + xoa danh sach clip + giai phong bo dem khung. */
 void fd_video_release(void);
 
+/* ---------- 5.8.7 Video yeu thich: phat tron video YouTube trong danh sach yeu thich cua tai khoan ----------
+ * May chu chia video thanh doan FDV1 ~6 s (web-app /api/devices/favorite-videos/...). Task fd_video tai doan ke trong luc
+ * phat doan hien tai (toi da 2 doan <= 2 MB PSRAM), tieng noi lien mach qua fd_audio_clip_queue. Dung chung trang thai,
+ * khung hinh (fd_video_frame_take), fd_video_pause / resume (ENDED -> phat lai tu dau), fd_video_stop / release
+ * (giai phong moi doan). fd_video_err them: live not_found. */
+#define FD_VFAV_MAX 20
+void fd_vfav_list(void);                                 /* SEARCHING -> READY (fd_vfav_count co the = 0) / ERROR */
+int fd_vfav_count(void);
+bool fd_vfav_title(int idx, char *out, size_t cap);
+bool fd_vfav_channel(int idx, char *out, size_t cap);
+void fd_vfav_play(int idx, int seg);                     /* LOADING -> PLAYING tu doan seg */
+void fd_vfav_seek(int delta);                            /* tua +-delta doan (tai lai tu doan dich) */
+int fd_vfav_index(void);                                 /* video dang phat, -1 = khong */
+uint32_t fd_vfav_pos_ms(void);
+uint32_t fd_vfav_dur_ms(void);                           /* 0 = chua co manifest */
+int fd_vfav_segment(void);
+int fd_vfav_segments(void);
+bool fd_vfav_buffering(void);                            /* dang phat nhung cho tai doan ke */
+
 #ifdef __cplusplus
 }
 #endif
